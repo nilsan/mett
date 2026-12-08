@@ -2,6 +2,11 @@
 
 All notable changes to me[tt]. Versions follow [semantic versioning](DEV.md#versioning): **major** = upgrading needs manual work or breaks bookmarks/config; **minor** = new features, visible changes, database migrations; **patch** = fixes. Docker images are tagged with each version (`1.5.0`, `1.5`, `1`).
 
+## 2.0.0-beta.10 — 2026-12-08
+
+### Fixed
+- The server stops at once when Docker stops the container (`docker compose down`, restart, redeploy, host reboot), closing its connections and the database cleanly. It ignored the stop signal before, so Docker killed it after 10 seconds. The sample `docker/docker-compose.yml` also sets `init: true`.
+
 ## 2.0.0-beta.9 — 2026-11-26
 
 ### Changed
