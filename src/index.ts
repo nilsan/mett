@@ -11,7 +11,7 @@ import api from './routes/api.js';
 import pages from './routes/pages.js';
 import { addClient, removeClient, sendInitialState, identifyClient } from './ws.js';
 import { getDb } from './db.js';
-import { DB_PATH } from './services/db.js';
+import { DB_PATH, closeDb } from './services/db.js';
 import { isDemo, startDemo } from './services/demo.js';
 
 // Ensure data directory exists alongside the DB file the service will open.
@@ -126,3 +126,16 @@ const server = Bun.serve({
 });
 
 console.log(`me[tt] running on http://localhost:${PORT}`);
+
+// Docker stops a container with SIGTERM. In the image bun is PID 1, and the
+// kernel gives PID 1 no default signal actions: without this handler SIGTERM
+// is ignored and Docker SIGKILLs the app after its 10 s grace period. Close the
+// sockets (WebSockets too, hence `true`) and the database, then exit.
+function shutdown(signal: string): void {
+  console.log(`${new Date().toISOString()} received ${signal}, shutting down`);
+  server.stop(true);
+  closeDb();
+  process.exit(0);
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

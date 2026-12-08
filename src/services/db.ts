@@ -117,6 +117,13 @@ export function initDb(db: Database): void {
   }
 }
 
+/** Close the production database, checkpointing the WAL. Called on shutdown;
+ *  safe to call more than once. */
+export function closeDb(): void {
+  _db?.close();
+  _db = null;
+}
+
 export function getDb(): Database {
   if (_testDb) return _testDb;
   if (_db) return _db;
