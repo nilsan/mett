@@ -14,6 +14,7 @@
  *   - screenshot-status.jpg   (1920×1080, JPEG q=85)  ─── status display
  *   - screenshot-admin.jpg    (1920×1080, JPEG q=85)  ─── admin page
  *   - screenshot-civ.png      (Pixel 7, full page)    ─── one empire's page
+ *   - screenshot-cards.png    (Pixel 7, one screen)   ─── its Cards tab
  */
 
 import { chromium, devices, type Browser } from 'playwright';
@@ -32,7 +33,7 @@ const server = Bun.spawn(['bun', 'run', 'src/index.ts'], {
   stdout: 'ignore', stderr: 'inherit',
 });
 
-async function shoot(browser: Browser, path: string, file: string, opts: { admin?: string; phone?: boolean } = {}): Promise<void> {
+async function shoot(browser: Browser, path: string, file: string, opts: { admin?: string; phone?: boolean; oneScreen?: boolean } = {}): Promise<void> {
   const ctx = await browser.newContext(opts.phone ? { ...devices['Pixel 7'] } : TV);
   if (opts.admin) await ctx.addCookies([{ name: 'mett_admin', value: opts.admin, url: BASE }]);
   const page = await ctx.newPage();
@@ -40,7 +41,7 @@ async function shoot(browser: Browser, path: string, file: string, opts: { admin
   await page.waitForLoadState('networkidle');
   await page.evaluate(() => document.fonts.ready);
   const out = `${OUT_DIR}/${file}`;
-  await page.screenshot(file.endsWith('.jpg') ? { path: out, type: 'jpeg', quality: 85 } : { path: out, fullPage: true });
+  await page.screenshot(file.endsWith('.jpg') ? { path: out, type: 'jpeg', quality: 85 } : { path: out, fullPage: !opts.oneScreen });
   await ctx.close();
   console.log(`✓ ${out}`);
 }
@@ -66,6 +67,7 @@ try {
     await shoot(browser, '/', 'screenshot-status.jpg');
     await shoot(browser, '/admin', 'screenshot-admin.jpg', { admin: token });
     await shoot(browser, `/${state.players[0]!.civ_slug}`, 'screenshot-civ.png', { phone: true });
+    await shoot(browser, `/${state.players[0]!.civ_slug}#cards`, 'screenshot-cards.png', { phone: true, oneScreen: true });
   } finally {
     await browser.close();
   }

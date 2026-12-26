@@ -15,7 +15,7 @@ If me[tt] has saved your table some time, you can [buy me a coffee on Ko-fi](htt
 - **Census and move order.** Each player enters their population on their phone. The board shows who is still missing and reveals everything at once when the last census is in, sorted into move order (Military holders last).
 - **Trade cards.** Players enter their city count; the board shows each empire's trade-card draw, West and East side by side.
 - **A.S.T.** At the end of the round me[tt] moves every empire on the Archaeological Succession Table by the official requirements for Basic or Expert, including slow-start empires, the Wonder (+1 city), and Expert regression with no cities. Each player's page shows exactly what they still need for the next step.
-- **Advance cards** *(2.0, in beta)*. Players buy their cards on their own page, with prices after credits; victory points, Military, Wonder and special abilities follow from the cards. In 1.x players enter how many advances they hold.
+- **Advance cards.** Players buy their cards on their own page, with prices after credits; victory points, Military, Wonder and special abilities follow from the cards.
 - **Calamities.** Cities are counted again after calamities; the game master can knock an empire back a step, and the board marks it.
 - **Leaderboard and the end of the game.** Live ranking by victory points, the Late Iron Age bonus, the Expert final round, final scoring with tie-breaks.
 - **Live everywhere.** Every screen updates instantly; nothing to refresh. The status board keeps the TV awake and has a full-screen button.
@@ -31,9 +31,9 @@ The rules me[tt] implements, and where it simplifies, are in [RULES.md](RULES.md
 
 **Status board** (`/`) — the shared screen or TV. Built for 1920×1080 and up (including 4K TVs); it never scrolls. On a phone it shows the same tables one under the other.
 
-**Player page** (`/<empire>`, e.g. `/egypt`) — each player bookmarks their own. Census, city count, advances, and the A.S.T. requirements with what is still missing in red. In 2.0 it has tabs: Round, Cards, A.S.T. and Calamities (what each one does to you with the cards you hold).
+**Player page** (`/<empire>`, e.g. `/egypt`) — each player bookmarks their own. Census, city count, advances, and the A.S.T. requirements with what is still missing in red. Its tabs are Round, Cards, A.S.T. and Calamities (what each one does to you with the cards you hold).
 
-<img src="docs/img/screenshot-civ.png" alt="Player page on a phone" width="300">
+<img src="docs/img/screenshot-civ.png" alt="Player page on a phone" width="300"> <img src="docs/img/screenshot-cards.png" alt="The Cards tab on a phone" width="300">
 
 **Admin** (`/admin`) — the game master's page: set up the game, see every empire, fill in for a player who is away, run the phases, undo, restore. Works on a laptop or a phone.
 
@@ -50,7 +50,7 @@ me[tt] comes as a ready-made Docker image, `ghcr.io/nilsan/mett`. You don't need
 All you need is [Docker](https://docs.docker.com/get-started/get-docker/) on a computer that the TV and the phones can reach on the same network:
 
 ```bash
-docker run -d --name mett --restart unless-stopped -p 3000:3000 -v mett-data:/app/data ghcr.io/nilsan/mett:1
+docker run -d --name mett --restart unless-stopped -p 3000:3000 -v mett-data:/app/data ghcr.io/nilsan/mett:2
 ```
 
 1. Find the laptop's address on your network, e.g. `192.168.1.20`.
@@ -60,7 +60,7 @@ docker run -d --name mett --restart unless-stopped -p 3000:3000 -v mett-data:/ap
 The game and its backups live in the `mett-data` volume, so they survive restarts and updates.
 
 - **Stop:** `docker stop mett`. **Start again:** `docker start mett`.
-- **Update:** `docker pull ghcr.io/nilsan/mett:1 && docker rm -f mett`, then the `docker run` line again.
+- **Update:** `docker pull ghcr.io/nilsan/mett:2 && docker rm -f mett`, then the `docker run` line again.
 - **Keep the TV awake:** browsers only allow it over HTTPS or on the computer itself. Over plain `http://` from another device, turn off the TV's screen saver instead.
 - **Apple Silicon Macs:** the image is built for Intel/AMD; Docker Desktop runs it through emulation, which is fine for me[tt].
 - **Without Docker:** with [Bun](https://bun.sh) and a copy of the code, `bun install && bun run src/index.ts` does the same.
@@ -77,7 +77,7 @@ docker compose -f docker/docker-compose.yml up -d
 Caddy fetches the HTTPS certificate on the first visit. Open `https://<your host>/admin` and log in with **`PASSWORD`** (or set `ADMIN_PASSWORD` in the compose file before the first start), then change it from the admin page.
 
 - **Updates:** `docker compose -f docker/docker-compose.yml pull && docker compose -f docker/docker-compose.yml up -d`. Images are published only after the full test suite passes.
-- **Versions:** `ghcr.io/nilsan/mett:1` (or `METT_VERSION=1` with compose) gets every compatible update and nothing that needs manual work; `:latest` gets everything; `:1.6.1` stays put ([how versions work](DEV.md#versioning)). `:beta` is the coming 2.0, for trying out: start a new game on it, since a 1.x game in progress doesn't carry over.
+- **Versions:** `ghcr.io/nilsan/mett:2` (or `METT_VERSION=2` with compose) gets every compatible update and nothing that needs manual work; `:latest` gets everything; `:2.0.0` stays put ([how versions work](DEV.md#versioning)). Going from 1.x to 2, upgrade between games: players' advance counts are replaced by the cards they enter.
 - **Data:** the game and its backups live in the `mett_data` volume.
 - **Several tables:** one me[tt] instance runs one game. Add a service and a Caddyfile block per table (e.g. `east.example.com`, `west.example.com`).
 

@@ -290,7 +290,7 @@ docker compose -f docker/docker-compose.yml up -d
 ```
 
 - **Hostname:** put yours in `docker/Caddyfile`; Caddy fetches the certificate.
-- **Image:** `ghcr.io/nilsan/mett:${METT_VERSION:-latest}`. CI publishes `:latest`, `:<version>`, `:<major>.<minor>`, `:<major>` and `:<commit>`. `METT_VERSION=1` gets every compatible update. Only `main` with a finished version publishes those. `feat/advance-cards` and branches named `beta/…` publish only `:beta` and `:<commit>`, and so does `main` while its version has a suffix (`2.0.0-beta.1`).
+- **Image:** `ghcr.io/nilsan/mett:${METT_VERSION:-latest}`. CI publishes `:latest`, `:<version>`, `:<major>.<minor>`, `:<major>` and `:<commit>`. `METT_VERSION=2` gets every compatible update. Only `main` with a finished version publishes those. Branches named `beta/…` publish only `:beta` and `:<commit>`, and so does `main` while its version has a suffix (`2.1.0-beta.1`).
 - **Data** is in the `mett_data` volume, backups included.
 - **Container:** it starts as root only to hand the data volume to the `bun` user, then drops privileges (`docker/entrypoint.sh`).
 - **Health:** a `HEALTHCHECK` calls `/healthz` every 30 s (the server answers and the database responds), and Caddy starts once it passes. Docker marks a failing container unhealthy but doesn't restart it, so use an outside monitor on `/healthz` if you want alerts.

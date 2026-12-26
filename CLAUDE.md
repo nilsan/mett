@@ -83,7 +83,7 @@ bun run test:browser    # Playwright; one self-managed instance per worker on :3
 
 ## Versioning
 
-Semantic versioning, rules in DEV.md › Versioning: every commit that changes behaviour bumps `package.json` in that same commit, puts the version in the subject and adds a line to `CHANGELOG.md`. Only `main` with a finished version publishes `:latest`; `feat/advance-cards`, `beta/…` branches and `-beta.N` versions publish `:beta`. Major = upgrade needs manual work or breaks bookmarks/config; minor = features, visible changes, any new `MIGRATIONS` entry; patch = fixes without schema change.
+Semantic versioning, rules in DEV.md › Versioning: every commit that changes behaviour bumps `package.json` in that same commit, puts the version in the subject and adds a line to `CHANGELOG.md`. Only `main` with a finished version publishes `:latest`; `beta/…` branches and `-beta.N` versions publish `:beta`. Major = upgrade needs manual work or breaks bookmarks/config; minor = features, visible changes, any new `MIGRATIONS` entry; patch = fixes without schema change.
 
 ## Supported screens
 

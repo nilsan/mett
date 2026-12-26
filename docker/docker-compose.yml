@@ -8,9 +8,9 @@
 #   docker compose pull
 #   docker compose up -d
 #
-#   METT_VERSION=1.2.3 docker compose pull        # pin patch
-#   METT_VERSION=1.2   docker compose pull        # track minor
-#   METT_VERSION=1     docker compose pull        # track major
+#   METT_VERSION=2.0.0 docker compose pull        # pin patch
+#   METT_VERSION=2.0   docker compose pull        # track minor
+#   METT_VERSION=2     docker compose pull        # track major
 #   METT_VERSION=latest docker compose pull       # rolling (default)
 #
 # Multi-instance / multi-host setups: duplicate the `mett` service

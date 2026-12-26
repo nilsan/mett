@@ -3,9 +3,8 @@ name: build
 # yamllint thinks bare `on:` is a YAML 1.1 boolean; quote it to silence.
 "on":
   push:
-    # Beta branches publish :beta for beta.mett.games, never a release tag.
-    # feat/advance-cards is the 2.0 beta; name later ones beta/<something>.
-    branches: [main, feat/advance-cards, "beta/**"]
+    # Branches named beta/<something> publish :beta, never a release tag.
+    branches: [main, "beta/**"]
 
 permissions:
   contents: read
@@ -37,8 +36,8 @@ jobs:
           echo "bun=$(cat .bun-version)" >> "$GITHUB_OUTPUT"
           echo "sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           app=$(jq -r .version package.json)
-          # A release comes from main and has a finished version: 2.0.0, not
-          # 2.0.0-beta.10.
+          # A release comes from main and has a finished version: 2.1.0, not
+          # 2.1.0-beta.1.
           release=false
           if [ "$GITHUB_REF" = refs/heads/main ]; then
             case "$app" in *-*) ;; *) release=true ;; esac
