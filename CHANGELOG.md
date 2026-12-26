@@ -113,6 +113,11 @@ A beta for review on beta.mett.games; the image is tagged `:beta` only, never `:
 - The player page is split into Round · Cards · A.S.T. · Calamities tabs under a summary line with A.S.T. position and VP.
 - The admin page no longer has the Military / Wonder / special ability toggles, and the player page no longer shows them as icons: the cards decide them.
 
+## 1.7.1 — 2026-12-08
+
+### Fixed
+- The server stops at once when Docker stops the container (`docker compose down`, restart, redeploy, host reboot), closing its connections and the database cleanly. It ignored the stop signal before, so Docker killed it after 10 seconds. The sample `docker/docker-compose.yml` also sets `init: true`.
+
 ## 1.7.0 — 2026-10-26
 
 ### Added
