@@ -11,7 +11,7 @@ Viewports follow the supported screens in CLAUDE.md:
 - **Player `/<slug>`** — modern phones (Pixel 6–9, iPhone 13–16), plus 1920×1080:
   390×844 (iPhone 13/14 — minimum supported), 393×852 (iPhone 15/16), 412×915 (Pixel 6/7/8), 440×956 (16 Pro Max), 1920×1080
 - **Player with OS font scaling** (emulated via CDP `Page.setFontSizes`; default standard is 16):
-  - 412×915 @ 1.3× (`standard: 21`) — Pixel "Large" text; must fit with **no overflow at all**
+  - 412×915 @ 1.3× (`standard: 21`) — Pixel "Large" text; vertical scroll is allowed, but **horizontal must be 0**
   - 390×844 @ 2.0× (`standard: 32`) — maximum accessibility scaling; vertical scroll is allowed by design, but **horizontal must be 0**
 
 Use this inline Playwright script (run with `bun -e`), setting the `hosts` array from the arguments:

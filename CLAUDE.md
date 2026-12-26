@@ -1,5 +1,13 @@
 # me[tt] — Claude Code Notes
 
+## Working rules
+
+1. **Look first.** Check what the code does now, and which helpers exist, before adding an endpoint, setting, column or abstraction. Prefer the simplest design that meets the need.
+2. **Show the evidence.** Back claims about the code with `file:line`, claims about the game with the rulebook (`docs/*.pdf`), and say how to verify each fix. For a bug, write the failing test first.
+3. **Comments say why**, not what changed or how it was found: one or two plain lines for the next reader.
+4. **Review before done.** A change in behaviour gets a critical read of the whole diff (or `/code-review`) before it is called done; docs and test-only changes need less. Reviewers only read; the main session runs the tests.
+5. **One thing at a time.** Keep refactors and cleanups apart from behaviour changes.
+
 ## Dev Server
 
 **Never kill the dev server.** It runs persistently. 
@@ -59,7 +67,7 @@ bun run test            # unit + integration via bun test (tests/*.test.ts glob)
 bun run test:browser    # Playwright; one self-managed instance per worker on :3100+ (does not touch :3000)
 ```
 
-`bun run test` runs every `tests/*.test.ts` file (new files are picked up automatically). All must pass before any commit. The browser suite is separate locally and also runs in CI. Browser specs run in parallel, one me[tt] instance per worker, so a test may freely mutate its game (the next test re-seeds it). `layout.spec.ts` also runs in a second project, `chromium-wide-font`, with the UI font forced to DejaVu Sans (`tests/browser/wide-font.conf`): the board must fit wide system fonts too, not just the font on this machine.
+`bun run test` runs every `tests/*.test.ts` file (new files are picked up automatically). All must pass before any commit. The browser suite is separate locally and also runs in CI. "Target crashed" / "Page crashed" means this machine is short of memory, not a failed test: rerun with `--workers=4` and nothing heavy beside it. Browser specs run in parallel, one me[tt] instance per worker, so a test may freely mutate its game (the next test re-seeds it). `layout.spec.ts` also runs in a second project, `chromium-wide-font`, with the UI font forced to DejaVu Sans (`tests/browser/wide-font.conf`): the board must fit wide system fonts too, not just the font on this machine.
 
 **Unused CSS:** `bun run css:usage` walks every page through every game state at phone/1080p/4K on a throwaway instance and fails if any selector in `style.css` never matches (also runs in CI). When it flags a selector, either delete the rule or — only for DOM that exists solely at runtime — add it to `KNOWN_DYNAMIC` in `scripts/css-usage.ts` with the reason.
 
@@ -75,7 +83,7 @@ bun run test:browser    # Playwright; one self-managed instance per worker on :3
 
 ## Versioning
 
-Semantic versioning, rules in DEV.md › Versioning: every commit that changes behaviour bumps `package.json` in that same commit and puts the version in the subject. Major = upgrade needs manual work or breaks bookmarks/config; minor = features, visible changes, any new `MIGRATIONS` entry; patch = fixes without schema change.
+Semantic versioning, rules in DEV.md › Versioning: every commit that changes behaviour bumps `package.json` in that same commit, puts the version in the subject and adds a line to `CHANGELOG.md`. Only `main` with a finished version publishes `:latest`; `feat/advance-cards`, `beta/…` branches and `-beta.N` versions publish `:beta`. Major = upgrade needs manual work or breaks bookmarks/config; minor = features, visible changes, any new `MIGRATIONS` entry; patch = fixes without schema change.
 
 ## Supported screens
 
@@ -83,6 +91,6 @@ Phones (every page), foldables' inner screens (Galaxy Z Fold 8, measured in Fire
 
 ## Task List & todo.md
 
-Always keep the task list (TaskCreate/TaskUpdate) and `todo.md` (a local, gitignored backlog) in sync. When a task is added, completed, or removed, update both.
+Always keep the task list (TaskCreate/TaskUpdate) and `todo.md` (a local, gitignored backlog) in sync. When a task is added, completed, or removed, update both. `todo.md` holds open work only: delete finished items instead of striking them through (this overrides the global rule); git and `CHANGELOG.md` keep the record.
 
 Task subjects must always include a sequence number prefix: `1. Subject`, `2. Subject`, etc. When tasks are added or removed, renumber all tasks to maintain a clean sequence.
