@@ -78,7 +78,8 @@ Each me[tt] instance runs one game, stored in one SQLite file (`DATABASE_PATH`).
 |---|---|
 | `civs` | The 18 empires, refreshed from `CIVS` at every boot |
 | `game` | One row: mode, round, phase flags, the admin password hash |
-| `players` | The empires in this game: player name, A.S.T. square, advance cards, Military, Wonder, special ability, tie-break rank, LIA bonus |
+| `players` | The empires in this game: player name, A.S.T. square, tie-break rank, LIA bonus, and the card counts, Military, Wonder and special ability that follow from `player_advances` |
+| `player_advances` | The advance cards each empire holds, the round each was bought, and the Monument / Written Record colour split |
 | `census` | Population and city count per player per round. Older rounds are pruned when a round advances |
 | `admin_sessions` | Login sessions; only a hash of each token is stored |
 
