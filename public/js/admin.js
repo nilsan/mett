@@ -234,6 +234,7 @@
   var LATE_BRONZE_BASIC = new Set([1, 2]);
   var LATE_BRONZE_EXPERT = new Set([1, 2, 10, 13]);
   var LATE_START = new Set([5, 7, 13, 18]);
+  var NORMAL_IN_SMALL_GAME = new Set([10, 18]);
 
   // src/shared/advance-picker.ts
   var GROUP_LABEL = {
@@ -275,7 +276,7 @@
       return renderChooser(c, drafts.get(c.id) ?? h.choice ?? {});
     return `<button type="button" class="adv-choice-change" data-choice-change="${c.id}">Change colours</button>`;
   }
-  function renderAdvancePicker(held, round, { drafts = new Map, confirmed = 0 } = {}) {
+  function renderAdvancePicker(held, round, { drafts = new Map, confirmed = 0, over = false } = {}) {
     const heldById = new Map(held.map((h) => [h.id, h]));
     const prices = priceList(held, round);
     const groups = sections("group", "asc", prices).map(({ group, cards }) => {
@@ -286,17 +287,17 @@
       }).join("");
       return section(group, `<div class="adv-pick-grid">${buttons}</div>`);
     }).join("");
-    return pickSummary(held, "<strong>GM correction:</strong> tick or untick any card, also locked ones and in any phase. A card added now counts as bought this round in the buying phase, otherwise in the round before.") + groups + basket(held, round, confirmed >= round ? { done: "Confirmed by the player", buttons: `<button type="button" class="adv-basket-reopen">Reopen</button>` } : { buttons: CLEAR });
+    return pickSummary(held, over ? "<strong>GM correction:</strong> tick or untick any card. The final scores follow; the A.S.T. positions stay as they are." : "<strong>GM correction:</strong> tick or untick any card, also locked ones and in any phase. A card added now counts as bought this round in the buying phase, otherwise in the round before.") + groups + (over ? "" : basket(held, round, confirmed >= round ? { done: "Confirmed by the player", buttons: `<button type="button" class="adv-basket-reopen">Reopen</button>` } : { buttons: CLEAR }));
   }
   var CLEAR = `<button type="button" class="adv-basket-clear">Clear</button>`;
   function basket(held, round, { buttons = "", done }) {
     const fresh = held.filter((h) => h.round === round && ADVANCE_BY_ID.has(h.id));
-    if (!fresh.length)
+    if (!fresh.length && !done)
       return "";
     const cost = purchaseCost(held, round).total;
     const vp = fresh.reduce((sum, h) => sum + ADVANCE_BY_ID.get(h.id).vp, 0);
     const names = fresh.map((h) => ADVANCE_BY_ID.get(h.id)).map((c) => `<span class="adv-basket-card adv-${c.groups[0]}">${escapeHtml(c.name)}</span>`).join(" · ");
-    return `<div class="adv-basket" role="status"><div class="adv-basket-text">` + `<p>${done ? "Bought" : "Buying"} this round: <strong>${fresh.length}</strong> ${fresh.length === 1 ? "card" : "cards"}` + ` · <strong class="adv-basket-cost">${cost}</strong> · <span class="adv-basket-vp">+${vp} VP</span></p>` + `<p class="adv-basket-names">${names}</p></div>` + (done ? `<p class="adv-basket-done">${done}</p>` : "") + (buttons ? `<div class="adv-basket-buttons">${buttons}</div>` : "") + `</div>`;
+    return `<div class="adv-basket" role="status"><div class="adv-basket-text">` + (fresh.length ? `<p>${done ? "Bought" : "Buying"} this round: <strong>${fresh.length}</strong> ${fresh.length === 1 ? "card" : "cards"}` + ` · <strong class="adv-basket-cost">${cost}</strong> · <span class="adv-basket-vp">+${vp} VP</span></p>` + `<p class="adv-basket-names">${names}</p>` : "<p>No cards bought this round</p>") + `</div>` + (done ? `<p class="adv-basket-done">${done}</p>` : "") + (buttons ? `<div class="adv-basket-buttons">${buttons}</div>` : "") + `</div>`;
   }
   var dual = (c) => c.groups[1] ? ` adv-dual adv-2-${c.groups[1]}` : "";
   var CREDITS_FROM = (() => {
@@ -335,7 +336,7 @@
         return;
       }
       if (target.closest(".adv-basket-clear")) {
-        await mettPost(`/api/players/${b.playerId()}/advances`, { ids: b.held().filter((h) => h.round !== b.round()).map((h) => h.id) });
+        await mettPost(`/api/players/${b.playerId()}/advances`, { remove: b.held().filter((h) => h.round === b.round()).map((h) => h.id) });
         return;
       }
       const btn = target.closest(".adv-pick, .adv-buy");
@@ -344,13 +345,7 @@
       e.preventDefault();
       const on = btn.getAttribute("aria-pressed") !== "true";
       flip(btn, on);
-      const toggles = Array.from(picker.querySelectorAll("[data-advance][aria-pressed]"));
-      const shown = new Set(toggles.map((el) => el.dataset.advance));
-      const ids = [
-        ...toggles.filter((el) => el.getAttribute("aria-pressed") === "true").map((el) => el.dataset.advance),
-        ...b.held().map((h) => h.id).filter((id) => !shown.has(id))
-      ];
-      const res = await mettPost(`/api/players/${b.playerId()}/advances`, { ids });
+      const res = await mettPost(`/api/players/${b.playerId()}/advances`, { [on ? "add" : "remove"]: [btn.dataset.advance] });
       if (!res.ok)
         flip(btn, !on);
     });
@@ -385,10 +380,12 @@
       return;
     save.disabled = true;
     const res = await mettPost(`/api/players/${b.playerId()}/advances/${cardId}/choice`, { choice: read() });
-    if (res.ok)
-      b.drafts.delete(cardId);
-    else
+    if (!res.ok) {
       save.disabled = false;
+      return;
+    }
+    b.drafts.delete(cardId);
+    b.rerender();
   }
 
   // src/client/admin.ts
@@ -717,7 +714,7 @@
     const renderGmCards = () => {
       if (!gmPicker || !gmState || !gmDialog?.open)
         return;
-      gmPicker.innerHTML = renderAdvancePicker(gmState.advances[gmPlayer] ?? [], gmState.game.current_round, { drafts: gmDrafts, confirmed: gmState.players.find((p) => p.id === gmPlayer)?.cards_confirmed ?? 0 });
+      gmPicker.innerHTML = renderAdvancePicker(gmState.advances[gmPlayer] ?? [], gmState.game.current_round, { drafts: gmDrafts, over: !gmState.game.active, confirmed: gmState.players.find((p) => p.id === gmPlayer)?.cards_confirmed ?? 0 });
     };
     if (gmDialog && gmPicker) {
       bindPicker(gmPicker, {
@@ -738,13 +735,35 @@
         });
       });
       gmDialog.querySelector(".gm-cards-close").addEventListener("click", () => gmDialog.close());
+      gmDialog.addEventListener("close", () => {
+        if (finalScoresStale)
+          reloadFinalScores();
+      });
     }
+    let finalScores = null;
+    let finalScoresStale = false;
+    const reloadFinalScores = () => window.location.replace(window.location.pathname);
+    const followFinalScores = (data) => {
+      const now = JSON.stringify([data.game.active, data.players, data.census]);
+      finalScoresStale ||= finalScores !== null && finalScores !== now;
+      finalScores = now;
+      if (finalScoresStale && !gmDialog?.open)
+        reloadFinalScores();
+    };
     window.addEventListener("mett:state", (e) => {
       const data = e.detail;
       if (!data?.game || !data?.census || !data?.players)
         return;
       gmState = data;
       renderGmCards();
+      if (byId("game-over")) {
+        followFinalScores(data);
+        return;
+      }
+      if (!data.game.active) {
+        location.reload();
+        return;
+      }
       const n = data.players.length;
       const censusCount = data.census.filter((c) => c.population != null).length;
       const citiesCount = data.census.filter((c) => c.city_count != null).length;

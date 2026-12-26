@@ -53,7 +53,7 @@ When the game master advances the round, each empire's marker moves **one square
 
 ### Advance cards
 
-Players don't enter which advances they hold, only how many in each price band, which is what the requirements need:
+Players pick the cards they buy on their own page. The requirements and the score count them by price band:
 
 | Band | Price | VP per card |
 |---|---|---|
@@ -61,7 +61,7 @@ Players don't enter which advances they hold, only how many in each price band, 
 | 3 VP cards | 100–199 | 3 |
 | 6 VP cards | 200 and more | 6 |
 
-The VP total in advances is computed from the three counts.
+The VP total in advances follows from the cards, and so do Military, Wonder of the World and the special abilities.
 
 ### Empires with a different A.S.T. row
 
@@ -72,6 +72,8 @@ Some empires have a longer Stone Age or Early Bronze Age, as printed on the A.S.
 | Expert | Minoa, Saba, Kushan, Iberia | Five Stone Age squares (to 25), so a shorter Early Bronze Age |
 | Basic | Minoa, Saba | Five Stone Age squares, and the Early Bronze Age runs to 40 |
 | Basic | Celt, Carthage, Iberia, Parthia | The Early Bronze Age runs to 40 |
+
+THE EAST with 3 or 4 players has its own A.S.T.: there Parthia (Basic) and Kushan (Expert) have the normal row.
 
 Stone Age squares are free for everyone; a longer Early Bronze Age needs only its 2 cities on the extra square.
 
@@ -87,7 +89,7 @@ Calamity regressions are applied by the game master with the **Regress** button 
 
 ### Corrections
 
-The game master can set any empire's A.S.T. square by hand on the admin page.
+The game master can set any empire's A.S.T. square by hand on the admin page, and correct a player's cards by clicking their Adv VP. Cards can still be corrected on the final scores, by the game master only; the scores follow, but A.S.T. squares are not worked out again.
 
 ---
 
@@ -120,7 +122,7 @@ The game master can set any empire's A.S.T. square by hand on the admin page.
 
 me[tt] does not track:
 
-- **Which** advances a player owns, or what they can afford. Matt Crawford's [Mega Empires Calculator](https://calculator.mega-empires.com/) is very good for planning purchases.
+- What a player can afford. Matt Crawford's [Mega Empires Calculator](https://calculator.mega-empires.com/) is very good for planning purchases.
 - The trade cards in each hand, and trading itself.
 - Which calamities strike and what they do (beyond A.S.T. regressions).
 - The map: tokens, cities' positions, conflict.

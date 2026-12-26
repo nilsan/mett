@@ -26,6 +26,7 @@ export function startGame(expert: number): void {
     db.query('UPDATE game SET expert=?, current_round=1, active=1, census_revealed=0, is_final_round=0, cities_phase=0, started_at=? WHERE id=1')
       .run(expert, new Date().toISOString());
   })();
+  clearRoundSummaries();
 }
 
 export function resetGame(): void {
@@ -35,6 +36,7 @@ export function resetGame(): void {
     db.exec('DELETE FROM players');
     db.query('UPDATE game SET active=0, current_round=1, census_revealed=0, is_final_round=0, cities_phase=0, started_at=NULL WHERE id=1').run();
   })();
+  clearRoundSummaries();
 }
 
 export function revealCensus(): void {
@@ -94,7 +96,8 @@ function pushRoundSummary(s: RoundSummary): void {
   }
 }
 
-/** Forget the round summaries — they describe transitions a restore undid. */
+/** Forget the round summaries: they describe another game, or transitions a
+ *  restore undid. */
 export function clearRoundSummaries(): void {
   _roundSummaries = [];
 }

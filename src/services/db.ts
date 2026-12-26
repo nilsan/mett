@@ -18,7 +18,7 @@ export const PLAYER_SELECT = `
   SELECT
     p.id, p.civ_id, p.name, p.military, p.wonder, p.special, p.ast_level, p.adv_points,
     p.adv_1vp, p.adv_3vp, p.adv_6vp, p.region, p.rank_order, p.late_iron_age_bonus, p.regressed,
-    p.cards_confirmed,
+    p.cards_confirmed, (SELECT COUNT(*) FROM players) AS player_count,
     c.number AS civ_number, c.name AS civ_name, c.slug AS civ_slug,
     c.color AS civ_color, c.text_color AS civ_text_color
   FROM players p

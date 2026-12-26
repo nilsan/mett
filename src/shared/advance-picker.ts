@@ -14,7 +14,7 @@ import {
 } from './advances.js';
 import { ADVANCE_TEXT } from './advance-text.js';
 import { CARD_CALAMITIES } from './calamities.js';
-import { AST_LEVELS, advancesOfTier, ageOfLevel, getAdvanceRequirement, requirementParts, type AgeReqPart } from './ast-pure.js';
+import { AST_LEVELS, advancesOfTier, civAgeOfLevel, getAdvanceRequirement, requirementParts, type AgeReqPart } from './ast-pure.js';
 
 export const GROUP_LABEL: Readonly<Record<AdvanceGroup, string>> = {
   science: 'Science', arts: 'Arts', crafts: 'Crafts', civics: 'Civics', religion: 'Religion',
@@ -51,6 +51,8 @@ export interface PickerOptions {
   open?: ReadonlySet<string>;
   /** The last round whose purchase the player confirmed (0 = none). */
   confirmed?: number;
+  /** The game is over: players only look; the GM can still correct cards. */
+  over?: boolean;
 }
 
 /** The orders a player can pick on the Cards tab. A–Z, Cost and VP turn
@@ -129,7 +131,7 @@ function chooserFor(c: AdvanceCard, h: HeldAdvance | undefined, round: number,
  *  tile, grouped by colour, locked or not and in any phase. Two-colour
  *  cards are listed under their first colour and drawn in both. */
 export function renderAdvancePicker(held: readonly HeldAdvance[], round: number,
-  { drafts = new Map(), confirmed = 0 }: Pick<PickerOptions, 'drafts' | 'confirmed'> = {}): string {
+  { drafts = new Map(), confirmed = 0, over = false }: Pick<PickerOptions, 'drafts' | 'confirmed' | 'over'> = {}): string {
   const heldById = new Map(held.map(h => [h.id, h]));
   const prices = priceList(held, round);
   const groups = sections('group', 'asc', prices).map(({ group, cards }) => {
@@ -144,10 +146,12 @@ export function renderAdvancePicker(held: readonly HeldAdvance[], round: number,
     }).join('');
     return section(group, `<div class="adv-pick-grid">${buttons}</div>`);
   }).join('');
-  return pickSummary(held, '<strong>GM correction:</strong> tick or untick any card, also locked ones and in any phase. A card added now counts as bought this round in the buying phase, otherwise in the round before.')
-    + groups + basket(held, round, confirmed >= round
+  return pickSummary(held, over
+    ? '<strong>GM correction:</strong> tick or untick any card. The final scores follow; the A.S.T. positions stay as they are.'
+    : '<strong>GM correction:</strong> tick or untick any card, also locked ones and in any phase. A card added now counts as bought this round in the buying phase, otherwise in the round before.')
+    + groups + (over ? '' : basket(held, round, confirmed >= round
     ? { done: 'Confirmed by the player', buttons: `<button type="button" class="adv-basket-reopen">Reopen</button>` }
-    : { buttons: CLEAR });
+    : { buttons: CLEAR }));
 }
 
 /** The Cards tab: every card as a row that opens to its full text, in the
@@ -156,9 +160,11 @@ export function renderAdvancePicker(held: readonly HeldAdvance[], round: number,
  *  button on each card not yet held; this round's cards show as Buying and
  *  can be undone until the player confirms the purchase or the round ends,
  *  when they lock. Prices are after credits, with Library and Anatomy
- *  counted (priceList). */
+ *  counted (priceList). Once the game is `over` the list only shows what the
+ *  player holds. */
 export function renderCardList(held: readonly HeldAdvance[], round: number,
-  { canBuy = true, drafts = new Map(), sort = 'group', dir = DEFAULT_DIR[sort], open = new Set(), confirmed = 0 }: PickerOptions = {}): string {
+  { canBuy: buyingOpen = true, drafts = new Map(), sort = 'group', dir = DEFAULT_DIR[sort], open = new Set(), confirmed = 0, over = false }: PickerOptions = {}): string {
+  const canBuy = buyingOpen && !over;
   const done = confirmed >= round;
   const heldById = new Map(held.map(h => [h.id, h]));
   const prices = priceList(held, round);
@@ -175,52 +181,59 @@ export function renderCardList(held: readonly HeldAdvance[], round: number,
         + `<summary><span class="adv-ref-name">${escapeHtml(c.name)}</span>`
         + `<span class="adv-ref-end"><span class="adv-ref-meta">${priceHtml(c, prices.get(c.id)!)} · ${c.vp} VP</span>${action}</span>`
         + `</summary>${cardBody(c, h)}</details>`
-        + chooserFor(c, h, round, drafts, false, confirmed);
+        + (over ? '' : chooserFor(c, h, round, drafts, false, confirmed));
     }).join('');
     return section(group, `<div class="adv-ref-list">${rows}</div>`);
   }).join('');
-  return pickSummary(held, done
+  return pickSummary(held, over
+    ? 'The game is over. Check that your cards are right; the GM can correct them. Tap a card to read it.'
+    : done
     ? 'Your cards for this round are confirmed; ask the GM if one needs correcting. Tap a card to read it.'
     : canBuy
     ? 'Tap Buy on the cards you buy this round, then Confirm. Prices include credits from cards bought in earlier rounds. Tap a card to read it.'
     : 'Cards are bought after calamities are resolved. Tap a card to read it.')
-    + list + basket(held, round, done ? { done: '✓ Confirmed' }
-      : canBuy ? { buttons: `<button type="button" class="adv-basket-confirm">Confirm</button>${CLEAR}` } : {});
+    + list + (over ? '' : basket(held, round, done ? { done: '✓ Confirmed' }
+      : canBuy ? { buttons: `<button type="button" class="adv-basket-confirm">Confirm</button>${CLEAR}` } : {}));
 }
 
 const CLEAR = `<button type="button" class="adv-basket-clear">Clear</button>`;
 
 /** What this round's cards are and cost together, after credits, with the
  *  buttons that apply (Confirm and Clear while buying, Reopen for the GM), or
- *  `done` once the purchase is confirmed. It sits at the bottom of the screen
+ *  `done` once the purchase is confirmed (shown even if the GM has since
+ *  removed the cards, so the GM can always reopen it). It sits at the bottom of the screen
  *  while the player scrolls the cards. */
 function basket(held: readonly HeldAdvance[], round: number, { buttons = '', done }: { buttons?: string; done?: string }): string {
   const fresh = held.filter(h => h.round === round && ADVANCE_BY_ID.has(h.id));
-  if (!fresh.length) return '';
+  if (!fresh.length && !done) return '';
   const cost = purchaseCost(held, round).total;
   const vp = fresh.reduce((sum, h) => sum + ADVANCE_BY_ID.get(h.id)!.vp, 0);
   const names = fresh.map(h => ADVANCE_BY_ID.get(h.id)!)
     .map(c => `<span class="adv-basket-card adv-${c.groups[0]}">${escapeHtml(c.name)}</span>`).join(' · ');
   return `<div class="adv-basket" role="status"><div class="adv-basket-text">`
-    + `<p>${done ? 'Bought' : 'Buying'} this round: <strong>${fresh.length}</strong> ${fresh.length === 1 ? 'card' : 'cards'}`
-    + ` · <strong class="adv-basket-cost">${cost}</strong> · <span class="adv-basket-vp">+${vp} VP</span></p>`
-    + `<p class="adv-basket-names">${names}</p></div>`
+    + (fresh.length
+      ? `<p>${done ? 'Bought' : 'Buying'} this round: <strong>${fresh.length}</strong> ${fresh.length === 1 ? 'card' : 'cards'}`
+        + ` · <strong class="adv-basket-cost">${cost}</strong> · <span class="adv-basket-vp">+${vp} VP</span></p>`
+        + `<p class="adv-basket-names">${names}</p>`
+      : '<p>No cards bought this round</p>')
+    + `</div>`
     + (done ? `<p class="adv-basket-done">${done}</p>` : '')
     + (buttons ? `<div class="adv-basket-buttons">${buttons}</div>` : '')
     + `</div>`;
 }
 
-/** Where a player stands on the A.S.T.: their square, civ and game mode. */
-export interface AstStanding { level: number; civNumber: number; expert: boolean }
+/** Where a player stands on the A.S.T.: their square, civ, game mode and the
+ *  number of empires in the game. */
+export interface AstStanding { level: number; civNumber: number; expert: boolean; playerCount?: number }
 
 /** The card part of the requirement for the next age that has one, or null
  *  at the top of the board. Ages past the current one only. */
-export function nextAgeCardRequirement({ level, civNumber, expert }: AstStanding): { age: string; parts: AgeReqPart[] } | null {
-  const here = ageOfLevel(level);
+export function nextAgeCardRequirement({ level, civNumber, expert, playerCount }: AstStanding): { age: string; parts: AgeReqPart[] } | null {
+  const here = civAgeOfLevel(civNumber, level, expert, playerCount);
   for (const from of AST_LEVELS.filter(l => l >= level)) {
-    const age = ageOfLevel(from + 5);
+    const age = civAgeOfLevel(civNumber, from + 5, expert, playerCount);
     if (age === here || from + 5 > AST_LEVELS.at(-1)!) continue;
-    const parts = requirementParts(getAdvanceRequirement({ ast_level: from, civ_number: civNumber }, expert))
+    const parts = requirementParts(getAdvanceRequirement({ ast_level: from, civ_number: civNumber, player_count: playerCount }, expert))
       .filter(p => p.type !== 'cities');
     if (parts.length) return { age: age.name, parts };
   }

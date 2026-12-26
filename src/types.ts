@@ -46,6 +46,8 @@ export interface PlayerRow {
   regressed: number;
   /** The last round whose card purchase the player confirmed (0 = none). */
   cards_confirmed: number;
+  /** Empires in this game: with 3-4, some use another A.S.T. row. */
+  player_count: number;
   // joined from civs
   civ_number: number;
   civ_name: string;

@@ -49,6 +49,12 @@ function playerParam(c: Context): number {
   return id;
 }
 
+/** The game, for a change to a player's cards: the GM can still correct them
+ *  on the final scores, players only while a game is running. */
+function gameForCards(c: Context) {
+  return isAdminAuthed(c.req.raw) ? db.getGame() : requireActiveGame();
+}
+
 /** Current game row; 409 when no game is running. */
 function requireActiveGame() {
   const game = db.getGame();
@@ -148,7 +154,7 @@ api.post('/game/reset', async (c) => {
 });
 
 api.post('/game/round/next', (c) => {
-  if (!db.allCitiesSubmitted(db.getGame().current_round)) {
+  if (!db.allCitiesSubmitted(requireActiveGame().current_round)) {
     return c.json({ error: 'All empires must have a city count before advancing the round' }, 400);
   }
   // advanceRoundWithSummary captures a pre/post snapshot, computes the
@@ -287,19 +293,27 @@ api.post('/players/:id/regress', (c) => {
 
 api.get('/players/:id/advances', (c) => c.json(db.getPlayerAdvances(playerParam(c))));
 
-// The advance cards a player holds (replaces the whole set). Tier counts are
-// derived from the cards; cards already held keep the round they were bought in.
+// The advance cards a player holds: `add` and / or `remove` cards, or `ids` to
+// replace the whole set. The pages send add / remove, so a screen that is
+// behind can't undo a change it hasn't seen. Tier counts are derived from the
+// cards; cards already held keep the round they were bought in.
 // Players: new cards only after calamities, earlier rounds' cards locked.
 api.post('/players/:id/advances', async (c) => {
   const playerId = playerParam(c);
   const body = await readJson(c);
-  const ids = body.ids;
-  if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string')) {
-    return c.json({ error: 'ids must be a list of advance ids' }, 400);
+  const isIdList = (v: unknown): v is string[] => Array.isArray(v) && v.every(id => typeof id === 'string');
+  const { ids: all, add = [], remove = [] } = body;
+  const partial = body.add !== undefined || body.remove !== undefined;
+  if (partial ? all !== undefined || !isIdList(add) || !isIdList(remove) : !isIdList(all)) {
+    return c.json({ error: partial ? 'add and remove must be lists of advance ids, without ids' : 'ids must be a list of advance ids' }, 400);
   }
-  const unknown = ids.filter(id => !ADVANCE_BY_ID.has(id));
+  const named = (partial ? [...add as string[], ...remove as string[]] : all) as string[];
+  const unknown = named.filter(id => !ADVANCE_BY_ID.has(id));
   if (unknown.length) return c.json({ error: `Unknown advance: ${unknown.join(', ')}` }, 400);
-  const game = requireActiveGame();
+  const game = gameForCards(c);
+  const ids = partial
+    ? [...db.getPlayerAdvances(playerId).map(h => h.id), ...add as string[]].filter(id => !(remove as string[]).includes(id))
+    : named;
   // Players buy in the post-calamity phase and can't untick earlier rounds'
   // cards; the GM may change anything, to correct mistakes.
   if (!isAdminAuthed(c.req.raw)) {
@@ -311,7 +325,8 @@ api.post('/players/:id/advances', async (c) => {
   // it dates to the round that has closed, locked, not to this round's purchase.
   const boughtIn = game.cities_phase === 1 ? game.current_round : Math.max(1, game.current_round - 1);
   db.setPlayerAdvances(playerId, ids, boughtIn);
-  broadcastState(playerId);
+  // On the final scores a correction can change everyone's placing.
+  broadcastState(game.active ? playerId : undefined);
   return c.json({ ok: true });
 });
 
@@ -344,7 +359,7 @@ api.post('/players/:id/advances/:advance/choice', async (c) => {
   const body = await readJson(c);
   const err = creditChoiceError(card, body.choice);
   if (err) return c.json({ error: err }, 400);
-  if (!db.setCreditChoice(playerId, card.id, body.choice as CreditChoice, requireActiveGame().current_round,
+  if (!db.setCreditChoice(playerId, card.id, body.choice as CreditChoice, gameForCards(c).current_round,
     isAdminAuthed(c.req.raw))) {
     return c.json({ error: `${card.name} is not held, or its colours are already chosen` }, 409);
   }

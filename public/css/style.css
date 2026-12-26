@@ -1196,9 +1196,14 @@ main.container-fluid:has(.status-grid) { padding-block: 0.25rem; }
   .game-over-table .go-empire { padding: 0; overflow: visible; white-space: normal; display: flex; align-items: stretch; }
   /* Total: vertically centred, right-aligned — 1fr gives it all remaining space */
   .game-over-table .go-total  { padding: 0; display: flex; align-items: center; justify-content: flex-end; white-space: nowrap; font-size: 1rem; overflow: visible; }
-  .game-over-table .go-ast,
-  .game-over-table .go-adv   { display: none; }
-  .game-over-table .go-tie   { grid-column: 1 / 4; padding: 0.25rem 0 0; }
+  .game-over-table .go-ast   { display: none; }
+  /* Second line: star, advances (opens the cards), cities */
+  .game-over-table .go-lia   { grid-column: 1; order: 1; padding: 0; text-align: center; }
+  .game-over-table .go-adv   { grid-column: 2; order: 2; padding: 0; font-size: 0.85rem; }
+  .game-over-table .go-city  { grid-column: 3; order: 2; padding: 0; font-size: 0.85rem; text-align: right; }
+  .game-over-table .go-adv::before  { content: 'Advances: '; color: var(--mett-muted); }
+  .game-over-table .go-city::before { content: 'Cities: '; color: var(--mett-muted); }
+  .game-over-table .go-tie   { grid-column: 1 / 4; order: 3; padding: 0.25rem 0 0; }
   .game-over-table .go-tie:empty { display: none; }
   /* Badge fills empire cell: flex:1 for full width, align-self:stretch for full height */
   .game-over-table .civ-badge-with-num { flex: 1 1 100%; display: flex; white-space: normal; align-items: flex-start; }
@@ -2138,7 +2143,6 @@ body:has(.civ-page) { overflow-x: clip; }
 .round-summary .rs-lia-blocked,
 .round-summary .rs-lia-late  { color: var(--mett-muted); font-size: 0.78rem; }
 .round-summary .rs-final     { color: var(--mett-warning); font-weight: 600; font-size: 0.85rem; }
-.round-summary .rs-end       { color: var(--mett-danger); font-weight: 700; font-size: 0.85rem; }
 .round-summary .rs-quiet     { color: var(--mett-muted); font-style: italic; font-size: 0.78rem; }
 .round-summary .rs-chip {
   display: inline-flex;

@@ -15,14 +15,14 @@ const V = `?v=${pkg.version}`;
 import { AST_LEVELS, boardLevels, getAgeBands, civBandClass, astNodeTitle, getAdvanceRequirement, advancesOfTier, renderAgeRequirementsList, type AstRequirement } from '../models/ast.js';
 
 
-function getCivAgeBands(civNumber: number, expert: boolean) {
+function getCivAgeBands(civNumber: number, expert: boolean, playerCount: number) {
   // Column span per age = how many of this civ's board squares fall in it
   // (slow/late-start civs shift the Stone/EBA boundaries).
   const levels = boardLevels(expert);
   return getAgeBands(expert).map(b => ({
     label: b.cls === 'age-start' ? '' : b.name,
     short: b.shortName,
-    span: levels.filter(l => civBandClass(civNumber, l, expert) === b.cls).length,
+    span: levels.filter(l => civBandClass(civNumber, l, expert, playerCount) === b.cls).length,
     cls: b.cls,
   }));
 }
@@ -99,14 +99,14 @@ function buildRequirementRows(
   return rows;
 }
 
-function astBar(currentLevel: number, expert: boolean, civNumber: number): string {
+function astBar(currentLevel: number, expert: boolean, civNumber: number, playerCount: number): string {
   // Basic mode stops at 75 — level 80 is unreachable and not shown
   const levels = boardLevels(expert);
   const N = levels.length;
 
   // An age one square wide also carries its short name (E.I.), which a phone
   // shows instead: the full name no longer fits there at a readable size.
-  const labelDivs = getCivAgeBands(civNumber, expert).map(b => {
+  const labelDivs = getCivAgeBands(civNumber, expert, playerCount).map(b => {
     const text = b.span === 1 && b.short
       ? `<span class="ast-age-full">${b.label}</span><span class="ast-age-short">${b.short}</span>`
       : b.label;
@@ -147,7 +147,7 @@ export function renderCivFragment(
 
   const currentLevelIdx = AST_LEVELS.indexOf(player.ast_level);
   const nextLevel = AST_LEVELS[currentLevelIdx + 1] ?? null;
-  const { stoneEnd } = getCivAstProfile(player.civ_number, expert);
+  const { stoneEnd } = getCivAstProfile(player.civ_number, expert, player.player_count);
 
   // Structured advance requirement from model (null = no requirement / already at max)
   const advReq: AstRequirement | null = nextLevel !== null
@@ -214,9 +214,12 @@ export function renderCivFragment(
   <div class="civ-body">
 
   <div class="civ-panel" id="tab-round" role="tabpanel" aria-labelledby="tab-btn-round">
-    <section class="civ-section">
+    ${!game.active ? `<section class="civ-section">
+      <h3>Final result</h3>
+      <p>The game is over. Check your cards and score on the other tabs; the GM can correct a mistake.</p>
+      <p>Cities: <strong>${census?.city_count ?? 0}</strong></p>
+    </section>` : `<section class="civ-section">
       <h3>Round <span id="census-round">${game.current_round}</span> Census</h3>
-      ${game.active ? `
       <div class="census-form" id="census-form">
         ${submitted
           ? `<p class="census-submitted">✓ Submitted: <strong>${census!.population}</strong></p>`
@@ -239,7 +242,6 @@ export function renderCivFragment(
           <small class="mov-hint">${revealed ? 'Let your neighbours know your units are placed.' : 'Available once the census is revealed.'}</small>
         </div>
       </div>
-      ` : '<p>No active game.</p>'}
     </section>
 
     <section class="civ-section">
@@ -262,7 +264,7 @@ export function renderCivFragment(
         </div>
         <small class="city-hint census-hint"${revealed ? ' hidden' : ''}>Available once the census is revealed.</small>
       </div>
-    </section>
+    </section>`}
 
   </div><!-- #tab-round -->
 
@@ -270,9 +272,9 @@ export function renderCivFragment(
     <div class="adv-sort" role="toolbar" aria-label="Sort cards">
       ${CARD_SORTS.map(s => renderSortButton(s, 'group', 'asc')).join('')}
     </div>
-    <div class="adv-overview" id="adv-overview">${renderCardOverview(state.advances[player.id] ?? [], game.current_round, { level: player.ast_level, civNumber: player.civ_number, expert })}</div>
+    <div class="adv-overview" id="adv-overview">${renderCardOverview(state.advances[player.id] ?? [], game.current_round, !game.active ? undefined : { level: player.ast_level, civNumber: player.civ_number, expert, playerCount: player.player_count })}</div>
     <section class="civ-section adv-picker" id="adv-picker">
-      ${renderCardList(state.advances[player.id] ?? [], game.current_round, { canBuy: game.cities_phase === 1, confirmed: player.cards_confirmed })}
+      ${renderCardList(state.advances[player.id] ?? [], game.current_round, { canBuy: game.cities_phase === 1, confirmed: player.cards_confirmed, over: !game.active })}
     </section>
     ${SUPPORT_LINE}
   </div><!-- #tab-cards -->
@@ -289,7 +291,7 @@ export function renderCivFragment(
         <span class="ast-level-value">${playerTotalVp(player, game.active ? null : census?.city_count)}</span>
       </div>
       ${player.late_iron_age_bonus ? `<div class="ast-current lia-bonus-row"><span class="ast-level-label">LIA bonus:</span> <span class="lia-bonus-chip">★ +5 VP at game end</span></div>` : ''}
-      ${nextLevel !== null ? (() => {
+      ${nextLevel !== null && game.active ? (() => {
         // Fall back to the previous round's count so the city requirement is
         // coloured green/red (never a white "not yet submitted"), consistent
         // with the all-ages legend below — the cities on the board don't vanish
@@ -322,9 +324,9 @@ export function renderCivFragment(
         if (finalRank === 1) return '<p class="ast-complete">🥇 Gold!</p>';
         if (finalRank === 2) return '<p class="ast-complete">🥈 Silver!</p>';
         if (finalRank === 3) return '<p class="ast-complete">🥉 Bronze!</p>';
-        return '<p class="ast-complete">Maximum A.S.T. position reached!</p>';
+        return nextLevel === null ? '<p class="ast-complete">Maximum A.S.T. position reached!</p>' : '';
       })()}
-      ${astBar(player.ast_level, expert, player.civ_number)}
+      ${astBar(player.ast_level, expert, player.civ_number, player.player_count)}
       <ul class="ab-legend ast-req-legend">${renderAgeRequirementsList(player, census?.city_count ?? prevCensus?.city_count ?? null, expert)}</ul>
     </section>
   </div><!-- #tab-ast -->

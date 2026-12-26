@@ -470,6 +470,8 @@ describe('renderCalamityReference', () => {
 
 import { advanceLocked, confirmPurchaseError, playerAdvanceChangeError } from '../src/shared/advances.js';
 import { ADVANCE_TEXT } from '../src/shared/advance-text.js';
+import { AST_LEVELS, civBandClass, getAdvanceRequirement, requirementParts } from '../src/shared/ast-pure.js';
+import { CIVS } from '../src/civs.js';
 import { CARD_SORTS, DEFAULT_DIR, isReversible, nextAgeCardRequirement, renderAdvancePicker, renderCardList, renderCardOverview, sortLabel, type CardSort, type SortDir } from '../src/shared/advance-picker.js';
 
 describe('playerAdvanceChangeError', () => {
@@ -731,6 +733,34 @@ describe('renderCardList: locks and the buying window', () => {
     const html = renderCardOverview(held, 2, { level: 15, civNumber: 5, expert: true });
     expect(html).toContain('<span class="adv-overview-label">A.S.T. Req. Middle Bronze Age:</span><span class="adv-req adv-req-unmet">5 VP in Advances <span class="adv-req-have">(4)</span></span>');
     expect(renderCardOverview([...held, { id: 'masonry', round: 2 }], 2, { level: 15, civNumber: 5, expert: true })).toContain('adv-req-met');
+  });
+
+  it('the next age\'s card requirement follows the empire\'s own A.S.T. row', () => {
+    // Printed on the Basic A.S.T.: square 40 is still Early Bronze Age for these six.
+    for (const civNumber of [1, 2, 5, 7, 13, 18]) {
+      expect(nextAgeCardRequirement({ level: 40, civNumber, expert: false }))
+        .toMatchObject({ age: 'Middle Bronze Age', parts: [{ label: '3 Advances' }] });
+    }
+    expect(nextAgeCardRequirement({ level: 40, civNumber: 15, expert: false })!.age).toBe('Late Bronze Age');
+    // Whenever the very next square asks for cards in a new age, that is what is shown.
+    for (const expert of [true, false]) {
+      for (const { number } of CIVS) {
+        for (const level of AST_LEVELS.slice(0, -1)) {
+          if (civBandClass(number, level, expert) === civBandClass(number, level + 5, expert)) continue;
+          const next = requirementParts(getAdvanceRequirement({ ast_level: level, civ_number: number }, expert)).filter(p => p.type !== 'cities');
+          if (next.length) expect(nextAgeCardRequirement({ level, civNumber: number, expert })?.parts).toEqual(next);
+        }
+      }
+    }
+  });
+
+  it('a confirmed purchase stays visible, with Reopen for the GM, when no cards of the round are left', () => {
+    const old = [{ id: 'pottery', round: 1 }];
+    expect(renderAdvancePicker(old, 2, { confirmed: 2 })).toContain('adv-basket-reopen');
+    expect(renderAdvancePicker(old, 2, { confirmed: 2 })).toContain('No cards bought this round');
+    expect(renderCardList(old, 2, { confirmed: 2 })).toContain('✓ Confirmed');
+    expect(renderAdvancePicker(old, 2, { confirmed: 1 })).not.toContain('adv-basket');
+    expect(renderCardList(old, 2, { confirmed: 1 })).not.toContain('adv-basket');
   });
 
   it('GM correction: every card a tile to toggle, nothing locked, and the hint says so', () => {

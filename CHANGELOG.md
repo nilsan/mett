@@ -2,6 +2,24 @@
 
 All notable changes to me[tt]. Versions follow [semantic versioning](DEV.md#versioning): **major** = upgrading needs manual work or breaks bookmarks/config; **minor** = new features, visible changes, database migrations; **patch** = fixes. Docker images are tagged with each version (`1.5.0`, `1.5`, `1`).
 
+## 2.0.0-beta.11 — 2026-12-27
+
+### Added
+- The GM can correct a player's cards after the game: click an empire's ADV points on the final scores. The table follows when the dialog closes. A.S.T. positions stay as they are.
+- After the game, player pages stay open for looking through cards, A.S.T. and calamities, with nothing left to press; a page that is open when the game ends switches by itself.
+
+### Changed
+- Final scores on a phone show each empire's advances and cities, labelled, on a second line.
+
+### Fixed
+- THE EAST with 3 or 4 players uses its own A.S.T. from the scenarios rulebook: Parthia's Middle Bronze Age starts at 40 (Basic) and Kushan's Early Bronze Age at 25 (Expert).
+- "Next round" on an admin page left open on another screen can't change a finished game any more, and that page follows when the game ends.
+- A new game no longer shows the round summaries of the game before it on the admin page.
+- Buying cards quickly on a slow connection, or while the GM corrects the same player's cards, no longer drops one of them.
+- Basic game: the A.S.T. Req. line on the Cards tab shows the right requirement for Minoa, Saba, Celt, Carthage, Iberia and Parthia on square 40 (3 Advances, not 3 Advances of 100 or more).
+- The GM can still reopen a confirmed purchase after removing all of that round's cards.
+- Saving the colours of Monument or Written Record closes the chooser at once.
+
 ## 2.0.0-beta.10 — 2026-12-08
 
 ### Fixed

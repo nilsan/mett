@@ -4,7 +4,7 @@
 
 import { describe, it, expect } from 'bun:test';
 import { meetsAstRequirements } from '../src/db.js';
-import { renderAgeRequirementsList, requirementFor, getAdvanceRequirement, describeRequirement, reqLegendItems, ageRequirements, AST_LEVELS } from '../src/models/ast.js';
+import { renderAgeRequirementsList, requirementFor, getAdvanceRequirement, describeRequirement, reqLegendItems, ageRequirements, AST_LEVELS, civBandClass, nextAstStatus } from '../src/models/ast.js';
 import type { PlayerRow } from '../src/db.js';
 
 // ─── Stubs ────────────────────────────────────────────────────────────────────
@@ -15,7 +15,7 @@ function p(overrides: Partial<PlayerRow> = {}): PlayerRow {
     military: 0, wonder: 0, special: 0,
     ast_level: 0, adv_points: 0,
     adv_1vp: 0, adv_3vp: 0, adv_6vp: 0,
-    region: 'west', rank_order: 0, late_iron_age_bonus: 0, regressed: 0, cards_confirmed: 0,
+    region: 'west', rank_order: 0, late_iron_age_bonus: 0, regressed: 0, cards_confirmed: 0, player_count: 9,
     civ_number: 15, // Hellas — normal civ (stoneEnd=20, ebaEnd=35 expert / ebaEnd=35 basic)
     civ_name: 'Hellas', civ_slug: 'hellas',
     civ_color: '#F5EE2A', civ_text_color: 'black',
@@ -373,5 +373,40 @@ describe('renderAgeRequirementsList — green/red per-age requirement colouring'
     const html = renderAgeRequirementsList(player, 3, false);
     expect(html).toContain('req-part-ok">3 Cities');
     expect(html).toContain('req-part-fail">3 Adv ≥100'); // mid tier = adv_3vp+adv_6vp = 2 < 3
+  });
+});
+
+// Scenarios rulebook p. 6-7: with 3-4 players THE EAST uses its own A.S.T.,
+// where Parthia (Basic) and Kushan (Expert) have the normal row.
+describe('A.S.T. for THE EAST with 3-4 players', () => {
+  const PARTHIA = 18, KUSHAN = 10;
+  const at = (civ_number: number, ast_level: number, player_count: number) =>
+    p({ civ_number, ast_level, player_count });
+
+  it('Basic: Parthia\'s Middle Bronze Age starts at 40 instead of 45', () => {
+    for (const n of [3, 4]) {
+      expect(civBandClass(PARTHIA, 40, false, n)).toBe('age-mbronze');
+      expect(getAdvanceRequirement(at(PARTHIA, 35, n), false)).toMatchObject({ cities: 3, advCount: 3 });
+      expect(nextAstStatus(at(PARTHIA, 35, n), 2, false)).toBe('stay');
+    }
+    expect(civBandClass(PARTHIA, 40, false, 5)).toBe('age-ebronze');
+    expect(getAdvanceRequirement(at(PARTHIA, 35, 5), false)).toEqual({ cities: 2 });
+    expect(nextAstStatus(at(PARTHIA, 35, 5), 2, false)).toBe('advance');
+  });
+
+  it('Expert: Kushan\'s Early Bronze Age starts at 25 instead of 30', () => {
+    for (const n of [3, 4]) {
+      expect(civBandClass(KUSHAN, 25, true, n)).toBe('age-ebronze');
+      expect(getAdvanceRequirement(at(KUSHAN, 20, n), true)).toEqual({ cities: 3 });
+      expect(nextAstStatus(at(KUSHAN, 25, n), 0, true)).toBe('regress');
+    }
+    expect(civBandClass(KUSHAN, 25, true, 5)).toBe('age-stone');
+    expect(getAdvanceRequirement(at(KUSHAN, 20, 5), true)).toBeNull();
+    expect(nextAstStatus(at(KUSHAN, 25, 5), 0, true)).toBe('stay');
+  });
+
+  it('THE WEST with 3-4 players is unchanged (Minoa)', () => {
+    expect(civBandClass(1, 25, true, 3)).toBe('age-stone');
+    expect(civBandClass(1, 40, false, 3)).toBe('age-ebronze');
   });
 });

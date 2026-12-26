@@ -23,8 +23,9 @@ export interface PickerBinding {
   drafts: Map<string, CreditChoice>;
 }
 
-/** The button flips at once; the whole held set is sent, and the broadcast
- *  that follows re-renders the picker. */
+/** The button flips at once, and the broadcast that follows re-renders the
+ *  picker. Only the tapped card is sent: the screen may be behind the server
+ *  (an earlier tap still on its way, or the GM changing the same cards). */
 export function bindPicker(picker: HTMLElement, b: PickerBinding): void {
   picker.addEventListener('click', async (e: Event) => {
     const target = e.target as HTMLElement;
@@ -49,7 +50,7 @@ export function bindPicker(picker: HTMLElement, b: PickerBinding): void {
     }
     if (target.closest('.adv-basket-clear')) {
       // Untick everything bought this round; the broadcast re-renders.
-      await mettPost(`/api/players/${b.playerId()}/advances`, { ids: b.held().filter(h => h.round !== b.round()).map(h => h.id) });
+      await mettPost(`/api/players/${b.playerId()}/advances`, { remove: b.held().filter(h => h.round === b.round()).map(h => h.id) });
       return;
     }
     const btn = target.closest<HTMLButtonElement>('.adv-pick, .adv-buy');
@@ -58,15 +59,7 @@ export function bindPicker(picker: HTMLElement, b: PickerBinding): void {
     e.preventDefault();
     const on = btn.getAttribute('aria-pressed') !== 'true';
     flip(btn, on);
-    // The cards with a button on screen as they now show, plus held cards
-    // without one (locked rows on the Cards tab).
-    const toggles = Array.from(picker.querySelectorAll<HTMLButtonElement>('[data-advance][aria-pressed]'));
-    const shown = new Set(toggles.map(el => el.dataset.advance!));
-    const ids = [
-      ...toggles.filter(el => el.getAttribute('aria-pressed') === 'true').map(el => el.dataset.advance!),
-      ...b.held().map(h => h.id).filter(id => !shown.has(id)),
-    ];
-    const res = await mettPost(`/api/players/${b.playerId()}/advances`, { ids });
+    const res = await mettPost(`/api/players/${b.playerId()}/advances`, { [on ? 'add' : 'remove']: [btn.dataset.advance!] });
     if (!res.ok) flip(btn, !on);
   });
 }
@@ -103,6 +96,9 @@ async function onChooserClick(chooser: HTMLElement, target: HTMLElement, b: Pick
   if (!save) return;
   save.disabled = true;
   const res = await mettPost(`/api/players/${b.playerId()}/advances/${cardId}/choice`, { choice: read() });
-  if (res.ok) b.drafts.delete(cardId);
-  else save.disabled = false;
+  if (!res.ok) { save.disabled = false; return; }
+  b.drafts.delete(cardId);
+  // The broadcast usually arrives before this reply, while the draft still
+  // kept the chooser open.
+  b.rerender();
 }

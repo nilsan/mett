@@ -25,7 +25,7 @@ export function autoAdvanceAst(round: number, expert: boolean): void {
     const curIdx = AST_LEVELS.indexOf(player.ast_level);
     if (curIdx === -1) continue;
 
-    const { stoneEnd } = getCivAstProfile(player.civ_number, expert);
+    const { stoneEnd } = getCivAstProfile(player.civ_number, expert, player.player_count);
     const inStoneAge = player.ast_level <= stoneEnd;
 
     if (expert && effectiveCityCount === 0 && !inStoneAge) {

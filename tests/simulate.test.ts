@@ -390,6 +390,8 @@ describe('full games over the API', () => {
     { name: 'Expert, 18 empires (combined)', expert: true, kind: 'combined', players: 18, seed: 1 },
     { name: 'Expert, 12 empires (combined)', expert: true, kind: 'combined', players: 12, seed: 2 },
     { name: 'Expert, 6 empires (West)', expert: true, kind: 'west', players: 6, seed: 3 },
+    { name: 'Expert, 3 empires (East, its own A.S.T.)', expert: true, kind: 'east', players: 3, seed: 8 },
+    { name: 'Basic, 4 empires (East, its own A.S.T.)', expert: false, kind: 'east', players: 4, seed: 9 },
     { name: 'Expert, 9 empires (East)', expert: true, kind: 'east', players: 9, seed: 4 },
     { name: 'Basic, 5 empires (West)', expert: false, kind: 'west', players: 5, seed: 5 },
     { name: 'Basic, 7 empires (East)', expert: false, kind: 'east', players: 7, seed: 6 },

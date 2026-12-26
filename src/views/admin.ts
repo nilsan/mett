@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import type { FullState, CensusRow } from '../db.js';
+import type { FullState, CensusRow, PlayerRow } from '../db.js';
 import type { CivRefRow, RoundSummary, RoundSummaryPlayer } from '../db.js';
 import { playerTotalVp, compareScores, makeScoreEntry, computeTieGroupMeta } from '../models/game.js';
 import { empireCell } from './empire.js';
@@ -58,9 +58,8 @@ function summaryChip(p: RoundSummaryPlayer, levelSuffix = false): string {
 function roundSummaryPanelHtml(summaries: RoundSummary[]): string {
   if (!summaries.length) return '';
   const last = summaries[summaries.length - 1]!;
-  const header = last.gameEnded
-    ? `<h3>Round ${last.fromRound} — Game ended</h3>`
-    : `<h3>Round ${last.fromRound} → ${last.toRound}</h3>`;
+  // Only a running game shows this, so its last round never needs a line.
+  const header = `<h3>Round ${last.fromRound} → ${last.toRound}</h3>`;
 
   const lines: string[] = [];
 
@@ -88,11 +87,8 @@ function roundSummaryPanelHtml(summaries: RoundSummary[]): string {
   if (last.finalRoundTriggered) {
     lines.push(`<div class="rs-line rs-final">⚑ Final round triggered — next round is the last.</div>`);
   }
-  if (last.gameEnded) {
-    lines.push(`<div class="rs-line rs-end">⚑ Game ended — see final scoreboard.</div>`);
-  }
 
-  if (lines.length === 0 && !last.gameEnded) {
+  if (lines.length === 0) {
     lines.push(`<div class="rs-line rs-quiet">No AST changes this round.</div>`);
   }
 
@@ -230,6 +226,22 @@ function renderSetup(allCivs: CivRefRow[], query = '', defaultPassword = false, 
 `;
 }
 
+/** The GM's card correction, opened from a player's Adv VP. */
+const GM_CARDS_DIALOG = /* html */`<dialog id="gm-cards" class="gm-cards" aria-labelledby="gm-cards-title">
+    <article class="gm-cards-box">
+      <div class="gm-cards-head">
+        <h3 id="gm-cards-title">Cards</h3>
+        <button type="button" class="gm-cards-close" aria-label="Close">✕</button>
+      </div>
+      <section class="adv-picker" id="gm-picker"></section>
+    </article>
+  </dialog>`;
+
+function advPtsButton(p: PlayerRow): string {
+  return `<button type="button" class="adv-pts-btn" data-player-id="${p.id}"
+        data-civ-name="${escapeHtml(p.civ_name)}" title="Correct ${escapeHtml(p.civ_name)}'s cards">${p.adv_points}</button>`;
+}
+
 function renderGameOver(state: FullState, allCivs: CivRefRow[], query = '', defaultPassword = false, backups: BackupInfo[] = []): string {
   const { game, players, census } = state;
   const expert = game.expert === 1;
@@ -277,7 +289,7 @@ function renderGameOver(state: FullState, allCivs: CivRefRow[], query = '', defa
         ${empireCell(p, 'badge-with-player')}
       </td>
       <td class="go-ast">${p.ast_level}</td>
-      <td class="go-adv">${p.adv_points}</td>
+      <td class="go-adv">${advPtsButton(p)}</td>
       <td class="go-city">${p.cityVp}</td>
       <td class="go-lia">${star}</td>
       <td class="total-vp go-total">${medal} <strong>${p.total}</strong></td>
@@ -302,7 +314,7 @@ function renderGameOver(state: FullState, allCivs: CivRefRow[], query = '', defa
 
   ${hasTies ? '<div class="final-round-banner">Some players are tied — set tie-break rank numbers to resolve (lower number = higher position).</div>' : ''}
 
-  <section class="admin-section go-section">
+  <section class="admin-section go-section" id="game-over">
     <div class="table-scroll">
       <table class="mett-table game-over-table">
         <thead><tr>
@@ -318,8 +330,10 @@ function renderGameOver(state: FullState, allCivs: CivRefRow[], query = '', defa
         <tbody>${rows || '<tr><td colspan="7">No players</td></tr>'}</tbody>
       </table>
     </div>
-    <p class="table-hint">★ = Late Iron Age bonus (5VP, first to reach Late Iron Age). Click ★ to reassign manually.</p>
+    <p class="table-hint">★ = Late Iron Age bonus (5VP, first to reach Late Iron Age). Click ★ to reassign manually. Click an empire's ADV points to correct its cards; the A.S.T. positions stay as they are.</p>
   </section>
+
+  ${GM_CARDS_DIALOG}
 
   ${backupSectionHtml(backups)}
 
@@ -413,8 +427,7 @@ function renderActiveAdmin(state: FullState, allCivs: CivRefRow[], query = '', p
           <span class="${c?.city_count != null ? 'census-submitted' : 'census-pending'} status-icon-fixed" aria-hidden="true">${c?.city_count != null ? '✓' : '?'}</span>
         </div>
       </td>
-      <td data-label="Adv VP" class="adv-pts-cell"><button type="button" class="adv-pts-btn" data-player-id="${p.id}"
-        data-civ-name="${escapeHtml(p.civ_name)}" title="Correct ${escapeHtml(p.civ_name)}'s cards">${p.adv_points}</button></td>
+      <td data-label="Adv VP" class="adv-pts-cell">${advPtsButton(p)}</td>
       <td data-label="A.S.T.">
         <div class="ast-ctrl">
           <select class="ast-select" data-player-id="${p.id}" data-server-value="${p.ast_level}">${astOptions}</select>
@@ -489,15 +502,7 @@ function renderActiveAdmin(state: FullState, allCivs: CivRefRow[], query = '', p
     </div>
   </section>
 
-  <dialog id="gm-cards" class="gm-cards" aria-labelledby="gm-cards-title">
-    <article class="gm-cards-box">
-      <div class="gm-cards-head">
-        <h3 id="gm-cards-title">Cards</h3>
-        <button type="button" class="gm-cards-close" aria-label="Close">✕</button>
-      </div>
-      <section class="adv-picker" id="gm-picker"></section>
-    </article>
-  </dialog>
+  ${GM_CARDS_DIALOG}
 
   ${roundSummaryPanelHtml(state.roundSummaries ?? [])}
 

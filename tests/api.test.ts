@@ -663,10 +663,48 @@ describe('/api/players/:id/advances — advance cards', () => {
     expect((await jsonReq(app, 'POST', `/api/players/${p1}/advances/monument/choice`, { choice: { science: 20 } })).status).toBe(409);
   });
 
-  it('needs a game in progress (cards are bought in a round)', async () => {
+  it('add and remove change only the named cards, so overlapping changes keep each other', async () => {
+    const post = (body: object, cookie?: string) => jsonReq(app, 'POST', `/api/players/${p1}/advances`, body, cookie);
+    const held = async () => (await (await app.request(`/api/players/${p1}/advances`)).json()).map((h: { id: string }) => h.id).sort();
+    await post({ add: ['pottery'] });
+    await post({ add: ['masonry'] }, ADMIN); // the GM, whose screen doesn't show Pottery yet
+    await post({ add: ['mysticism'] });
+    expect(await held()).toEqual(['masonry', 'mysticism', 'pottery']);
+    await post({ remove: ['masonry'] });
+    expect(await held()).toEqual(['mysticism', 'pottery']);
+    // Repeating a change is harmless.
+    expect((await post({ add: ['pottery'], remove: ['masonry'] })).status).toBe(200);
+    expect(await held()).toEqual(['mysticism', 'pottery']);
+  });
+
+  it('add and remove follow the same rules as the whole list', async () => {
+    const post = (body: object, cookie?: string) => jsonReq(app, 'POST', `/api/players/${p1}/advances`, body, cookie);
+    for (const bad of [{ add: 'pottery' }, { remove: [1] }, { add: ['no-such-card'] }, { remove: ['no-such-card'] },
+      { ids: [], add: ['pottery'] }]) expect((await post(bad)).status).toBe(400);
+    await post({ add: ['pottery'] });
+    db.exec('UPDATE game SET current_round=2');
+    expect((await post({ remove: ['pottery'] })).status).toBe(409); // an earlier round's card
+    db.exec('UPDATE game SET cities_phase=0');
+    expect((await post({ add: ['masonry'] })).status).toBe(409);
+    expect((await post({ remove: ['pottery'] }, ADMIN)).status).toBe(200);
+  });
+
+  it('players need a game in progress (cards are bought in a round)', async () => {
     db.exec('UPDATE game SET active=0');
     const res = await jsonReq(app, 'POST', `/api/players/${p1}/advances`, { ids: [] });
     expect(res.status).toBe(409);
+  });
+
+  it('after the game only the GM can correct cards and colour choices', async () => {
+    db.exec('UPDATE game SET active=0');
+    for (const body of [{ add: ['monument'] }, { ids: ['monument'] }]) {
+      expect((await jsonReq(app, 'POST', `/api/players/${p1}/advances`, body)).status).toBe(409);
+    }
+    expect((await jsonReq(app, 'POST', `/api/players/${p1}/advances`, { add: ['monument'] }, ADMIN)).status).toBe(200);
+    expect(db.query('SELECT adv_3vp + adv_6vp AS n FROM players').get()).toEqual({ n: 1 });
+    const choice = { choice: { arts: 20 } };
+    expect((await jsonReq(app, 'POST', `/api/players/${p1}/advances/monument/choice`, choice)).status).toBe(409);
+    expect((await jsonReq(app, 'POST', `/api/players/${p1}/advances/monument/choice`, choice, ADMIN)).status).toBe(200);
   });
 });
 
@@ -698,6 +736,31 @@ describe('API input validation', () => {
       expect(res.status).toBe(404);
       expect(await res.json()).toEqual({ error: 'Player not found' });
     });
+
+  it('a finished game cannot be advanced again (a second admin screen left open)', async () => {
+    await jsonReq(app, 'POST', '/api/census/reveal', {}, ADMIN);
+    await jsonReq(app, 'POST', `/api/players/${p1}/city-count`, { city_count: 9 });
+    db.exec('UPDATE game SET active=0');
+    const before = db.query('SELECT g.current_round, p.ast_level FROM game g, players p').get();
+    expect((await jsonReq(app, 'POST', '/api/game/round/next', {}, ADMIN)).status).toBe(409);
+    expect(db.query('SELECT g.current_round, p.ast_level FROM game g, players p').get()).toEqual(before);
+  });
+
+  it('a new game does not show the round summaries of the one before', async () => {
+    const summaries = async () => (await (await app.request('/api/state')).json()).roundSummaries.length;
+    const playRound = async () => {
+      await jsonReq(app, 'POST', '/api/census/reveal', {}, ADMIN);
+      await jsonReq(app, 'POST', `/api/players/${db.query<{ id: number }, []>('SELECT id FROM players').get()!.id}/city-count`, { city_count: 3 });
+      await jsonReq(app, 'POST', '/api/game/round/next', {}, ADMIN);
+    };
+    await playRound();
+    expect(await summaries()).toBe(1);
+    await jsonReq(app, 'POST', '/api/game/start', { expert: 1, players: [{ civ_id: 1, name: 'Ann', region: 'west' }] }, ADMIN);
+    expect(await summaries()).toBe(0);
+    await playRound();
+    await jsonReq(app, 'POST', '/api/game/reset', { confirm: true }, ADMIN);
+    expect(await summaries()).toBe(0);
+  });
 
   it('non-numeric player id is a 404', async () => {
     expect((await jsonReq(app, 'POST', '/api/players/abc/move', {})).status).toBe(404);

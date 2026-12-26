@@ -381,7 +381,7 @@ function initActive(): void {
   const renderGmCards = () => {
     if (!gmPicker || !gmState || !gmDialog?.open) return;
     gmPicker.innerHTML = renderAdvancePicker(gmState.advances[gmPlayer] ?? [], gmState.game.current_round,
-      { drafts: gmDrafts, confirmed: gmState.players.find(p => p.id === gmPlayer)?.cards_confirmed ?? 0 });
+      { drafts: gmDrafts, over: !gmState.game.active, confirmed: gmState.players.find(p => p.id === gmPlayer)?.cards_confirmed ?? 0 });
   };
   if (gmDialog && gmPicker) {
     bindPicker(gmPicker, {
@@ -402,7 +402,22 @@ function initActive(): void {
       });
     });
     gmDialog.querySelector('.gm-cards-close')!.addEventListener('click', () => gmDialog.close());
+    gmDialog.addEventListener('close', () => { if (finalScoresStale) reloadFinalScores(); });
   }
+
+  // Final scores: a change reorders the table, so the page reloads, once the
+  // card dialog is closed. The server also sends the state on connect, so
+  // compare with the first one seen rather than reload on every message.
+  let finalScores: string | null = null;
+  let finalScoresStale = false;
+  // replace, not reload: Firefox would restore the old form state.
+  const reloadFinalScores = () => window.location.replace(window.location.pathname);
+  const followFinalScores = (data: FullState) => {
+    const now = JSON.stringify([data.game.active, data.players, data.census]);
+    finalScoresStale ||= finalScores !== null && finalScores !== now;
+    finalScores = now;
+    if (finalScoresStale && !gmDialog?.open) reloadFinalScores();
+  };
 
   // React to state updates from WebSocket — update in place instead of reloading
   window.addEventListener('mett:state', (e: Event) => {
@@ -410,6 +425,9 @@ function initActive(): void {
     if (!data?.game || !data?.census || !data?.players) return;
     gmState = data;
     renderGmCards();
+    if (byId('game-over')) { followFinalScores(data); return; }
+    // The game ended or was reset from another screen.
+    if (!data.game.active) { location.reload(); return; }
 
     const n = data.players.length;
     const censusCount = data.census.filter(c => c.population != null).length;

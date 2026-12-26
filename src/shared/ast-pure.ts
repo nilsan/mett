@@ -210,9 +210,9 @@ export function renderAgeRequirementsList(
 }
 
 /** CSS age-band class for a single player cell on the AST board. */
-export function civBandClass(civNumber: number, level: number, expert: boolean): string {
+export function civBandClass(civNumber: number, level: number, expert: boolean, playerCount?: number): string {
   if (level === 0) return 'age-start';
-  const { stoneEnd, ebaEnd } = getCivAstProfile(civNumber, expert);
+  const { stoneEnd, ebaEnd } = getCivAstProfile(civNumber, expert, playerCount);
   if (level <= stoneEnd) return 'age-stone';
   if (level <= ebaEnd)   return 'age-ebronze';
   if (level <= 50)       return 'age-mbronze';
@@ -221,9 +221,15 @@ export function civBandClass(civNumber: number, level: number, expert: boolean):
   return 'age-liron';
 }
 
+/** The age a board square belongs to on this empire's own A.S.T. row. */
+export function civAgeOfLevel(civNumber: number, level: number, expert: boolean, playerCount?: number): AgeBand {
+  const cls = civBandClass(civNumber, level, expert, playerCount);
+  return AGE_TABLE.find(b => b.cls === cls)!;
+}
+
 /** True when this AST level is the last cell of its age band for this empire. */
-export function isAgeEnd(civNumber: number, level: number, expert: boolean): boolean {
-  const { stoneEnd, ebaEnd } = getCivAstProfile(civNumber, expert);
+export function isAgeEnd(civNumber: number, level: number, expert: boolean, playerCount?: number): boolean {
+  const { stoneEnd, ebaEnd } = getCivAstProfile(civNumber, expert, playerCount);
   const liaEnd = expert ? 80 : 75;
   return level === stoneEnd || level === ebaEnd || level === 50 || level === 65 || level === 70 || level === liaEnd;
 }
@@ -265,8 +271,8 @@ export function checkRequirement(
 /** Requirement for a given civ to advance from `level`, applying the per-civ
  *  era profile: slow-start civs get extra free Stone Age squares, and in basic
  *  mode civs whose EBA runs to 40 only need 2 cities at 35/40. */
-function civRequirementFor(civNumber: number, level: number, expert: boolean): AstRequirement | null {
-  const { stoneEnd, ebaEnd } = getCivAstProfile(civNumber, expert);
+function civRequirementFor(civNumber: number, level: number, expert: boolean, playerCount?: number): AstRequirement | null {
+  const { stoneEnd, ebaEnd } = getCivAstProfile(civNumber, expert, playerCount);
   if (stoneEnd > 20 && level < stoneEnd) return null;
   if (!expert && (level === 35 || level === 40) && level < ebaEnd) return { cities: 2 };
   return requirementFor(level, expert);
@@ -279,7 +285,7 @@ export function meetsAstRequirements(
   cityCount: number,
   expert: boolean,
 ): boolean {
-  return checkRequirement(player, civRequirementFor(player.civ_number, level, expert), cityCount);
+  return checkRequirement(player, civRequirementFor(player.civ_number, level, expert, player.player_count), cityCount);
 }
 
 /**
@@ -288,10 +294,10 @@ export function meetsAstRequirements(
  * Returns null when there is no requirement; `{ impossible: true }` on the last square.
  */
 export function getAdvanceRequirement(
-  player: Pick<PlayerRow, 'ast_level' | 'civ_number'>,
+  player: Pick<PlayerRow, 'ast_level' | 'civ_number'> & Partial<Pick<PlayerRow, 'player_count'>>,
   expert: boolean,
 ): AstRequirement | null {
-  return civRequirementFor(player.civ_number, player.ast_level, expert);
+  return civRequirementFor(player.civ_number, player.ast_level, expert, player.player_count);
 }
 
 /** Predict next-round AST outcome for a player given their current city count. */
@@ -305,7 +311,7 @@ export function nextAstStatus(
   const curIdx = AST_LEVELS.indexOf(player.ast_level);
   if (curIdx === -1) return 'unknown';
 
-  const { stoneEnd } = getCivAstProfile(player.civ_number, expert);
+  const { stoneEnd } = getCivAstProfile(player.civ_number, expert, player.player_count);
   const inStoneAge = player.ast_level <= stoneEnd;
   const effectiveCityCount = cityCount + (player.wonder ? 1 : 0);
 

@@ -138,6 +138,58 @@ test.describe('civ page: tabs', () => {
     await expect(row).toContainText(`Bought in round ${round}`);
   });
 
+  // Every tap used to send the whole list as it stood on screen, so a tap made
+  // before an earlier one had come back dropped that earlier card.
+  test('Cards: taps that overlap on a slow connection all count', async ({ page, request }) => {
+    await page.goto('/minoa#cards');
+    const id = await page.locator('#civ-content').getAttribute('data-player-id');
+    await request.post(`/api/players/${id}/advances`, { data: { ids: [] } });
+    await request.post('/api/game/cities/clear');
+    const buy = (card: string) => page.locator(`.adv-buy[data-advance="${card}"]`);
+    await expect(buy('pottery')).toBeVisible();
+    // Hold back the second tap's request until the third has gone through.
+    let release = () => {};
+    const held = new Promise<void>(r => { release = r; });
+    let posts = 0;
+    await page.route(`**/api/players/${id}/advances`, async route => {
+      if (++posts === 2) await held;
+      await route.continue();
+    });
+    const answered = () => page.waitForResponse(r => r.url().endsWith(`/players/${id}/advances`));
+    let done = answered();
+    await buy('pottery').click();
+    await done;
+    await buy('masonry').click();
+    await expect.poll(() => posts).toBe(2);
+    done = answered();
+    await buy('mysticism').click();
+    await done;
+    done = answered();
+    release();
+    await done;
+    await expect(page.locator('.adv-basket')).toContainText('Buying this round: 3 cards');
+  });
+
+  test('Cards: saving a Monument\'s colours closes the chooser', async ({ page, request }) => {
+    await page.goto('/minoa#cards');
+    const id = await page.locator('#civ-content').getAttribute('data-player-id');
+    await request.post(`/api/players/${id}/advances`, { data: { ids: [] } });
+    await request.post('/api/game/cities/clear');
+    // Answer the save late, so the broadcast always redraws the list first.
+    await page.route(`**/api/players/${id}/advances/monument/choice`, async route => {
+      const response = await route.fetch();
+      await expect(page.locator('#adv-picker')).toContainText('20 Arts');
+      await route.fulfill({ response });
+    });
+    await page.locator('.adv-buy[data-advance="monument"]').click();
+    const chooser = page.locator('.adv-choice[data-choice-for="monument"]');
+    const more = chooser.locator('[data-choice-step="5"][data-group="arts"]');
+    for (let i = 0; i < 4; i++) await more.click();
+    await chooser.locator('.adv-choice-save').click();
+    await expect(chooser).toHaveCount(0);
+    await expect(page.locator('[data-choice-change="monument"]')).toBeVisible();
+  });
+
   test('Cards: Confirm locks the purchase before the round ends', async ({ page, request }) => {
     await page.goto('/minoa#cards');
     const id = await page.locator('#civ-content').getAttribute('data-player-id');

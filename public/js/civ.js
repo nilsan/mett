@@ -54,7 +54,10 @@
   var LATE_BRONZE_BASIC = new Set([1, 2]);
   var LATE_BRONZE_EXPERT = new Set([1, 2, 10, 13]);
   var LATE_START = new Set([5, 7, 13, 18]);
-  function getCivAstProfile(civNumber, expert) {
+  var NORMAL_IN_SMALL_GAME = new Set([10, 18]);
+  function getCivAstProfile(civNumber, expert, playerCount) {
+    if ((playerCount === 3 || playerCount === 4) && NORMAL_IN_SMALL_GAME.has(civNumber))
+      return { stoneEnd: 20, ebaEnd: 35 };
     if (expert) {
       if (LATE_BRONZE_EXPERT.has(civNumber))
         return { stoneEnd: 25, ebaEnd: 35 };
@@ -207,6 +210,26 @@
       return `<li>${dot} ${parts}</li>`;
     }).join("");
   }
+  function civBandClass(civNumber, level, expert, playerCount) {
+    if (level === 0)
+      return "age-start";
+    const { stoneEnd, ebaEnd } = getCivAstProfile(civNumber, expert, playerCount);
+    if (level <= stoneEnd)
+      return "age-stone";
+    if (level <= ebaEnd)
+      return "age-ebronze";
+    if (level <= 50)
+      return "age-mbronze";
+    if (level <= 65)
+      return "age-lbronze";
+    if (level === 70)
+      return "age-eiron";
+    return "age-liron";
+  }
+  function civAgeOfLevel(civNumber, level, expert, playerCount) {
+    const cls = civBandClass(civNumber, level, expert, playerCount);
+    return AGE_TABLE.find((b) => b.cls === cls);
+  }
   function advancesOfTier(player, tier) {
     switch (tier) {
       case "expensive":
@@ -219,8 +242,8 @@
         return player.adv_1vp + player.adv_3vp + player.adv_6vp;
     }
   }
-  function civRequirementFor(civNumber, level, expert) {
-    const { stoneEnd, ebaEnd } = getCivAstProfile(civNumber, expert);
+  function civRequirementFor(civNumber, level, expert, playerCount) {
+    const { stoneEnd, ebaEnd } = getCivAstProfile(civNumber, expert, playerCount);
     if (stoneEnd > 20 && level < stoneEnd)
       return null;
     if (!expert && (level === 35 || level === 40) && level < ebaEnd)
@@ -228,7 +251,7 @@
     return requirementFor(level, expert);
   }
   function getAdvanceRequirement(player, expert) {
-    return civRequirementFor(player.civ_number, player.ast_level, expert);
+    return civRequirementFor(player.civ_number, player.ast_level, expert, player.player_count);
   }
 
   // src/shared/html.ts
@@ -833,7 +856,8 @@
       return renderChooser(c, drafts.get(c.id) ?? h.choice ?? {});
     return `<button type="button" class="adv-choice-change" data-choice-change="${c.id}">Change colours</button>`;
   }
-  function renderCardList(held, round, { canBuy = true, drafts = new Map, sort = "group", dir = DEFAULT_DIR[sort], open = new Set, confirmed = 0 } = {}) {
+  function renderCardList(held, round, { canBuy: buyingOpen = true, drafts = new Map, sort = "group", dir = DEFAULT_DIR[sort], open = new Set, confirmed = 0, over = false } = {}) {
+    const canBuy = buyingOpen && !over;
     const done = confirmed >= round;
     const heldById = new Map(held.map((h) => [h.id, h]));
     const prices = priceList(held, round);
@@ -842,29 +866,29 @@
         const h = heldById.get(c.id);
         const fresh = !!h && !advanceLocked(h, round, confirmed);
         const action = h && !(fresh && canBuy) ? `<span class="adv-ref-held">✓ ${h.round === round ? "Bought" : "Owned"}</span>` : canBuy && !done ? `<button type="button" class="adv-buy" data-advance="${c.id}" aria-pressed="${fresh}"${fresh ? ' title="Tap to undo"' : ""}>${fresh ? "✓ Buying" : "Buy"}</button>` : "";
-        return `<details class="adv-ref-item adv-${c.groups[0]}${dual(c)}${h ? " adv-held" : ""}" data-advance-ref="${c.id}"${open.has(c.id) ? " open" : ""}>` + `<summary><span class="adv-ref-name">${escapeHtml(c.name)}</span>` + `<span class="adv-ref-end"><span class="adv-ref-meta">${priceHtml(c, prices.get(c.id))} · ${c.vp} VP</span>${action}</span>` + `</summary>${cardBody(c, h)}</details>` + chooserFor(c, h, round, drafts, false, confirmed);
+        return `<details class="adv-ref-item adv-${c.groups[0]}${dual(c)}${h ? " adv-held" : ""}" data-advance-ref="${c.id}"${open.has(c.id) ? " open" : ""}>` + `<summary><span class="adv-ref-name">${escapeHtml(c.name)}</span>` + `<span class="adv-ref-end"><span class="adv-ref-meta">${priceHtml(c, prices.get(c.id))} · ${c.vp} VP</span>${action}</span>` + `</summary>${cardBody(c, h)}</details>` + (over ? "" : chooserFor(c, h, round, drafts, false, confirmed));
       }).join("");
       return section(group, `<div class="adv-ref-list">${rows}</div>`);
     }).join("");
-    return pickSummary(held, done ? "Your cards for this round are confirmed; ask the GM if one needs correcting. Tap a card to read it." : canBuy ? "Tap Buy on the cards you buy this round, then Confirm. Prices include credits from cards bought in earlier rounds. Tap a card to read it." : "Cards are bought after calamities are resolved. Tap a card to read it.") + list + basket(held, round, done ? { done: "✓ Confirmed" } : canBuy ? { buttons: `<button type="button" class="adv-basket-confirm">Confirm</button>${CLEAR}` } : {});
+    return pickSummary(held, over ? "The game is over. Check that your cards are right; the GM can correct them. Tap a card to read it." : done ? "Your cards for this round are confirmed; ask the GM if one needs correcting. Tap a card to read it." : canBuy ? "Tap Buy on the cards you buy this round, then Confirm. Prices include credits from cards bought in earlier rounds. Tap a card to read it." : "Cards are bought after calamities are resolved. Tap a card to read it.") + list + (over ? "" : basket(held, round, done ? { done: "✓ Confirmed" } : canBuy ? { buttons: `<button type="button" class="adv-basket-confirm">Confirm</button>${CLEAR}` } : {}));
   }
   var CLEAR = `<button type="button" class="adv-basket-clear">Clear</button>`;
   function basket(held, round, { buttons = "", done }) {
     const fresh = held.filter((h) => h.round === round && ADVANCE_BY_ID.has(h.id));
-    if (!fresh.length)
+    if (!fresh.length && !done)
       return "";
     const cost = purchaseCost(held, round).total;
     const vp = fresh.reduce((sum, h) => sum + ADVANCE_BY_ID.get(h.id).vp, 0);
     const names = fresh.map((h) => ADVANCE_BY_ID.get(h.id)).map((c) => `<span class="adv-basket-card adv-${c.groups[0]}">${escapeHtml(c.name)}</span>`).join(" · ");
-    return `<div class="adv-basket" role="status"><div class="adv-basket-text">` + `<p>${done ? "Bought" : "Buying"} this round: <strong>${fresh.length}</strong> ${fresh.length === 1 ? "card" : "cards"}` + ` · <strong class="adv-basket-cost">${cost}</strong> · <span class="adv-basket-vp">+${vp} VP</span></p>` + `<p class="adv-basket-names">${names}</p></div>` + (done ? `<p class="adv-basket-done">${done}</p>` : "") + (buttons ? `<div class="adv-basket-buttons">${buttons}</div>` : "") + `</div>`;
+    return `<div class="adv-basket" role="status"><div class="adv-basket-text">` + (fresh.length ? `<p>${done ? "Bought" : "Buying"} this round: <strong>${fresh.length}</strong> ${fresh.length === 1 ? "card" : "cards"}` + ` · <strong class="adv-basket-cost">${cost}</strong> · <span class="adv-basket-vp">+${vp} VP</span></p>` + `<p class="adv-basket-names">${names}</p>` : "<p>No cards bought this round</p>") + `</div>` + (done ? `<p class="adv-basket-done">${done}</p>` : "") + (buttons ? `<div class="adv-basket-buttons">${buttons}</div>` : "") + `</div>`;
   }
-  function nextAgeCardRequirement({ level, civNumber, expert }) {
-    const here = ageOfLevel(level);
+  function nextAgeCardRequirement({ level, civNumber, expert, playerCount }) {
+    const here = civAgeOfLevel(civNumber, level, expert, playerCount);
     for (const from of AST_LEVELS.filter((l) => l >= level)) {
-      const age = ageOfLevel(from + 5);
+      const age = civAgeOfLevel(civNumber, from + 5, expert, playerCount);
       if (age === here || from + 5 > AST_LEVELS.at(-1))
         continue;
-      const parts = requirementParts(getAdvanceRequirement({ ast_level: from, civ_number: civNumber }, expert)).filter((p) => p.type !== "cities");
+      const parts = requirementParts(getAdvanceRequirement({ ast_level: from, civ_number: civNumber, player_count: playerCount }, expert)).filter((p) => p.type !== "cities");
       if (parts.length)
         return { age: age.name, parts };
     }
@@ -938,7 +962,7 @@
         return;
       }
       if (target.closest(".adv-basket-clear")) {
-        await mettPost(`/api/players/${b.playerId()}/advances`, { ids: b.held().filter((h) => h.round !== b.round()).map((h) => h.id) });
+        await mettPost(`/api/players/${b.playerId()}/advances`, { remove: b.held().filter((h) => h.round === b.round()).map((h) => h.id) });
         return;
       }
       const btn = target.closest(".adv-pick, .adv-buy");
@@ -947,13 +971,7 @@
       e.preventDefault();
       const on = btn.getAttribute("aria-pressed") !== "true";
       flip(btn, on);
-      const toggles = Array.from(picker.querySelectorAll("[data-advance][aria-pressed]"));
-      const shown = new Set(toggles.map((el) => el.dataset.advance));
-      const ids = [
-        ...toggles.filter((el) => el.getAttribute("aria-pressed") === "true").map((el) => el.dataset.advance),
-        ...b.held().map((h) => h.id).filter((id) => !shown.has(id))
-      ];
-      const res = await mettPost(`/api/players/${b.playerId()}/advances`, { ids });
+      const res = await mettPost(`/api/players/${b.playerId()}/advances`, { [on ? "add" : "remove"]: [btn.dataset.advance] });
       if (!res.ok)
         flip(btn, !on);
     });
@@ -988,10 +1006,12 @@
       return;
     save.disabled = true;
     const res = await mettPost(`/api/players/${b.playerId()}/advances/${cardId}/choice`, { choice: read() });
-    if (res.ok)
-      b.drafts.delete(cardId);
-    else
+    if (!res.ok) {
       save.disabled = false;
+      return;
+    }
+    b.drafts.delete(cardId);
+    b.rerender();
   }
 
   // src/shared/civ-summary.ts
@@ -1200,6 +1220,10 @@
         location.reload();
         return;
       }
+      if (String(state.game.active) !== civEl.dataset.gameActive) {
+        location.reload();
+        return;
+      }
       const census = state.census.find((c) => c.player_id === playerId) ?? null;
       const game = state.game;
       const expert = game.expert === 1;
@@ -1216,7 +1240,7 @@
       syncPicker(state.advances[playerId] ?? [], game);
       const overview = document.getElementById("adv-overview");
       if (overview)
-        overview.innerHTML = renderCardOverview(state.advances[playerId] ?? [], game.current_round, { level: player.ast_level, civNumber: player.civ_number, expert });
+        overview.innerHTML = renderCardOverview(state.advances[playerId] ?? [], game.current_round, !game.active ? undefined : { level: player.ast_level, civNumber: player.civ_number, expert, playerCount: player.player_count });
       syncCalamities((state.advances[playerId] ?? []).map((h) => h.id), state.players.length);
       syncAst(player, census, game, state, expert);
     }, syncCalamities = function(heldIds, playerCount) {
@@ -1233,6 +1257,7 @@
         sort: cardSort,
         dir: cardDir,
         open,
+        over: !game.active,
         confirmed: lastState?.players.find((p) => p.id === playerId)?.cards_confirmed ?? 0
       }));
       if (focused)
@@ -1388,9 +1413,9 @@
       const lia = player.late_iron_age_bonus ? `<div class="ast-current lia-bonus-row"><span class="ast-level-label">LIA bonus:</span> <span class="lia-bonus-chip">★ +5 VP at game end</span></div>` : "";
       const curIdx = AST_LEVELS.indexOf(player.ast_level);
       const nextLevel = curIdx >= 0 ? AST_LEVELS[curIdx + 1] ?? null : null;
-      const stoneEnd = getCivAstProfile(player.civ_number, expert).stoneEnd;
+      const stoneEnd = getCivAstProfile(player.civ_number, expert, player.player_count).stoneEnd;
       let middle = "";
-      if (nextLevel !== null) {
+      if (nextLevel !== null && game.active) {
         const effectiveCities = legendCityCount != null ? legendCityCount + (player.wonder ? 1 : 0) : null;
         const inStoneAge = player.ast_level <= stoneEnd;
         if (expert && effectiveCities === 0 && !inStoneAge && curIdx > 0) {
@@ -1410,7 +1435,7 @@
           middle = '<p class="ast-complete">\uD83E\uDD48 Silver!</p>';
         else if (finalRank === 3)
           middle = '<p class="ast-complete">\uD83E\uDD49 Bronze!</p>';
-        else
+        else if (nextLevel === null)
           middle = '<p class="ast-complete">Maximum A.S.T. position reached!</p>';
       }
       const bar = renderAstBar(player.ast_level, expert);

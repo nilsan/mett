@@ -212,11 +212,11 @@ export function renderMain(state: FullState): string {
     const magnetTitle = regressed ? `Regressed this round (calamity) — ${p.civ_name}` : `${titlePrefix}${p.civ_name}`;
     const cells = boardLevels.map(l => {
       const here = p.ast_level === l;
-      const band = civBandClass(p.civ_number, l, expert);
+      const band = civBandClass(p.civ_number, l, expert, p.player_count);
       // Late Iron Age cells take the empire's own colour (the "finish line"),
       // toned down in CSS via --civ.
       const lironStyle = band === 'age-liron' ? ` style="--civ:${p.civ_color}"` : '';
-      return `<td class="ab-cell ${band}${here ? ' ab-here' : ''}${l === 0 ? ' ab-start-col' : ''}${isAgeEnd(p.civ_number, l, expert) ? ' ab-age-end' : ''}"${lironStyle}>` +
+      return `<td class="ab-cell ${band}${here ? ' ab-here' : ''}${l === 0 ? ' ab-start-col' : ''}${isAgeEnd(p.civ_number, l, expert, p.player_count) ? ' ab-age-end' : ''}"${lironStyle}>` +
         (here ? `<span class="${magnetClass}" style="background:${p.civ_color};color:${p.civ_text_color}" title="${magnetTitle}">${l === 0 ? 'S' : l}</span>` : '') +
         (l === 0 && !here ? moveInd : '') +
         `</td>`;

@@ -33,6 +33,10 @@ mett/
 │   ├── ws.ts               WebSocket clients and broadcasts
 │   ├── shared/             Pure code used by both the server and the browser bundles
 │   │   ├── ast-pure.ts     AGE_TABLE, the single source of A.S.T. rules, and helpers
+│   │   ├── advances.ts     The 51 advance cards, prices after credits, buying rules
+│   │   ├── advance-text.ts, advance-picker.ts    Card texts; the Cards tab and the GM's card dialog
+│   │   ├── calamities.ts, calamity-panel.ts      Calamities, what cards change, the Calamities tab
+│   │   ├── civ-summary.ts  The player page's summary line
 │   │   ├── scoring.ts      Totals, tie-breaks, move order
 │   │   └── html.ts         escapeHtml
 │   ├── models/
@@ -48,7 +52,7 @@ mett/
 │   │   ├── api.ts          REST API
 │   │   └── pages.ts        Pages, login and sessions
 │   ├── views/              HTML for the layout, status board (main.ts), admin and player pages
-│   └── client/             Browser TypeScript for the player (civ.ts) and admin pages
+│   └── client/             Browser TypeScript for the player (civ.ts) and admin pages; picker.ts is shared
 ├── public/
 │   ├── css/style.css       The one stylesheet for every page
 │   └── js/                 Small hand-written scripts, plus civ.js and admin.js, which are
@@ -108,7 +112,7 @@ On the TV, the status board holds a screen wake lock while visible and has a ful
 
 ## REST API
 
-Reading is public. Of the changes, those a player makes on their own page are public: census, city count, units moved, Military, Wonder, special ability and advance cards. Everything else needs the admin session cookie `mett_admin`, which `POST /login` sets.
+Reading is public. Of the changes, those a player makes on their own page are public: census, city count, units moved and advance cards. Everything else needs the admin session cookie `mett_admin`, which `POST /login` sets.
 
 Input is checked at the boundary: bad JSON is `400`, an unknown player `404`, and a submission with no game running (or a city count before the census reveal) `409`. Errors look like `{ "error": "…" }`. Every change is followed by a WebSocket broadcast.
 
@@ -130,6 +134,10 @@ POST /api/backups/restore               {file}
 POST /api/players/:id/census            {population}                      public
 POST /api/players/:id/city-count        {city_count}                      public
 POST /api/players/:id/move              Toggle "units moved"              public
+GET  /api/players/:id/advances          The cards a player holds
+POST /api/players/:id/advances          {add, remove} or {ids}: change cards, or replace them all   public, GM only after the game
+POST /api/players/:id/advances/confirm  {confirm}: lock this round's purchase (false, to reopen: GM only)   public
+POST /api/players/:id/advances/:card/choice   {choice}: Monument / Written Record colours   public
 POST /api/players/:id/ast               {level}: set the A.S.T. square
 POST /api/players/:id/regress           Calamity regression, one square back
 POST /api/players/:id/name              {name}
@@ -281,7 +289,7 @@ docker compose -f docker/docker-compose.yml up -d
 ```
 
 - **Hostname:** put yours in `docker/Caddyfile`; Caddy fetches the certificate.
-- **Image:** `ghcr.io/nilsan/mett:${METT_VERSION:-latest}`. CI publishes `:latest`, `:<version>`, `:<major>.<minor>`, `:<major>` and `:<commit>`. `METT_VERSION=1` gets every compatible update. A beta branch listed in `build.yml` publishes only `:beta` and `:<commit>`.
+- **Image:** `ghcr.io/nilsan/mett:${METT_VERSION:-latest}`. CI publishes `:latest`, `:<version>`, `:<major>.<minor>`, `:<major>` and `:<commit>`. `METT_VERSION=1` gets every compatible update. Only `main` with a finished version publishes those. `feat/advance-cards` and branches named `beta/…` publish only `:beta` and `:<commit>`, and so does `main` while its version has a suffix (`2.0.0-beta.1`).
 - **Data** is in the `mett_data` volume, backups included.
 - **Container:** it starts as root only to hand the data volume to the `bun` user, then drops privileges (`docker/entrypoint.sh`).
 - **Health:** a `HEALTHCHECK` calls `/healthz` every 30 s (the server answers and the database responds), and Caddy starts once it passes. Docker marks a failing container unhealthy but doesn't restart it, so use an outside monitor on `/healthz` if you want alerts.

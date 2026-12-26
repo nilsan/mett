@@ -192,6 +192,9 @@ if (civEl) {
     lastState = state;
     const player = state.players.find(p => p.id === playerId);
     if (!player) { location.reload(); return; }
+    // The game ended, or its last round was undone: the server renders the
+    // read-only or the playing page. The open tab is in the URL.
+    if (String(state.game.active) !== civEl!.dataset.gameActive) { location.reload(); return; }
 
     const census = state.census.find(c => c.player_id === playerId) ?? null;
     const game = state.game;
@@ -212,7 +215,7 @@ if (civEl) {
     syncPicker(state.advances[playerId] ?? [], game);
     const overview = document.getElementById('adv-overview');
     if (overview) overview.innerHTML = renderCardOverview(state.advances[playerId] ?? [], game.current_round,
-      { level: player.ast_level, civNumber: player.civ_number, expert });
+      !game.active ? undefined : { level: player.ast_level, civNumber: player.civ_number, expert, playerCount: player.player_count });
     syncCalamities((state.advances[playerId] ?? []).map(h => h.id), state.players.length);
     syncAst(player, census, game, state, expert);
   }
@@ -230,6 +233,7 @@ if (civEl) {
     const focused = (document.activeElement as HTMLElement | null)?.dataset?.advance;
     rerenderKeepingOpen('adv-picker', 'advanceRef', open => renderCardList(held, game.current_round,
       { canBuy: game.cities_phase === 1, drafts: choiceDrafts, sort: cardSort, dir: cardDir, open,
+        over: !game.active,
         confirmed: lastState?.players.find(p => p.id === playerId)?.cards_confirmed ?? 0 }));
     if (focused) document.querySelector<HTMLElement>(`#adv-picker [data-advance="${focused}"]`)?.focus();
   }
@@ -441,10 +445,10 @@ if (civEl) {
 
     const curIdx = AST_LEVELS.indexOf(player.ast_level);
     const nextLevel = curIdx >= 0 ? AST_LEVELS[curIdx + 1] ?? null : null;
-    const stoneEnd = getCivAstProfile(player.civ_number, expert).stoneEnd;
+    const stoneEnd = getCivAstProfile(player.civ_number, expert, player.player_count).stoneEnd;
 
     let middle = '';
-    if (nextLevel !== null) {
+    if (nextLevel !== null && game.active) {
       // Use the last-known city count (this round's, else previous round's) so
       // the city requirement is coloured green/red — never a white "not yet
       // submitted" — matching the all-ages legend below.
@@ -466,7 +470,7 @@ if (civEl) {
       if (finalRank === 1) middle = '<p class="ast-complete">🥇 Gold!</p>';
       else if (finalRank === 2) middle = '<p class="ast-complete">🥈 Silver!</p>';
       else if (finalRank === 3) middle = '<p class="ast-complete">🥉 Bronze!</p>';
-      else middle = '<p class="ast-complete">Maximum A.S.T. position reached!</p>';
+      else if (nextLevel === null) middle = '<p class="ast-complete">Maximum A.S.T. position reached!</p>';
     }
 
     const bar = renderAstBar(player.ast_level, expert);

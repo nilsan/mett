@@ -149,8 +149,16 @@ export interface CivAstProfile {
   // MBA always ends at 50; LBA at 65; EIA at 70; LIA at 75 (basic) or 80 (expert)
 }
 
-/** Return the per-empire AST era profile for the given mode. */
-export function getCivAstProfile(civNumber: number, expert: boolean): CivAstProfile {
+// THE EAST with 3-4 players has its own A.S.T. (scenarios rulebook p. 6-7):
+// Parthia's Middle Bronze Age starts at 40 (Basic) and Kushan's Early Bronze
+// Age at 25 (Expert), which is the normal row. THE WEST has no such change,
+// and neither empire plays there, so the player count is enough to tell.
+const NORMAL_IN_SMALL_GAME = new Set([10, 18]);
+
+/** Return the per-empire AST era profile for the given mode and number of
+ *  empires in the game (PlayerRow.player_count; without it, the large A.S.T.). */
+export function getCivAstProfile(civNumber: number, expert: boolean, playerCount?: number): CivAstProfile {
+  if ((playerCount === 3 || playerCount === 4) && NORMAL_IN_SMALL_GAME.has(civNumber)) return { stoneEnd: 20, ebaEnd: 35 };
   if (expert) {
     // Slow-start civs: 5 Stone (end=25), 2 EBA (end=35)
     if (LATE_BRONZE_EXPERT.has(civNumber)) return { stoneEnd: 25, ebaEnd: 35 };
