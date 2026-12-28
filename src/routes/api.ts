@@ -6,10 +6,11 @@ import { Hono, type Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import * as db from '../db.js';
 import { broadcastState } from '../ws.js';
-import { SETUP_RECOMMENDATIONS, WEST_SCENARIOS, EAST_SCENARIOS } from '../civs.js';
+import { SCENARIOS } from '../civs.js';
 import { isAdminAuthed } from './pages.js';
-import { isRegion } from '../types.js';
-import { ADVANCE_BY_ID, confirmPurchaseError, creditChoiceError, playerAdvanceChangeError, type CreditChoice } from '../shared/advances.js';
+import { isRegion, type Region } from '../types.js';
+import { BLOCK_LABEL } from '../shared/blocks.js';
+import { ADVANCE_BY_ID, advancesFor, confirmPurchaseError, creditChoiceError, playerAdvanceChangeError, startingCredits, type CreditChoice } from '../shared/advances.js';
 import { AST_LEVELS, LIA_THRESHOLD, MAX_POPULATION, MAX_CITIES } from '../models/ast.js';
 import { useSeed, scenarioFor, simulateGame, fakeCensus, fakeCities, fakeAdvances } from '../services/simulate.js';
 import { takeBackup, listBackups, restoreBackup, backupBeforeAdvanceTo, type BackupReason } from '../services/backup.js';
@@ -109,7 +110,7 @@ api.get('/civs', (c) => {
 });
 
 api.get('/setup-recommendations', (c) => {
-  return c.json({ west: WEST_SCENARIOS, east: EAST_SCENARIOS, combined: SETUP_RECOMMENDATIONS });
+  return c.json(Object.fromEntries(Object.entries(SCENARIOS).map(([id, s]) => [id, s.setups])));
 });
 
 api.post('/game/start', async (c) => {
@@ -121,9 +122,9 @@ api.post('/game/start', async (c) => {
   }
 
   // Validate at the boundary so PlayerRow.region can rely on the
-  // 'west' | 'east' literal type everywhere downstream.
+  // Region type everywhere downstream.
   const civIds = new Set(db.getAllCivs().map(cv => cv.id));
-  const validated: Array<{ civ_id: number; name: string; region: 'west' | 'east' }> = [];
+  const validated: Array<{ civ_id: number; name: string; region: Region }> = [];
   for (const p of players as Array<Record<string, unknown>>) {
     if (typeof p?.civ_id !== 'number' || !civIds.has(p.civ_id)) {
       return c.json({ error: `Unknown civ: ${String(p?.civ_id)}` }, 400);
@@ -310,6 +311,10 @@ api.post('/players/:id/advances', async (c) => {
   const named = (partial ? [...add as string[], ...remove as string[]] : all) as string[];
   const unknown = named.filter(id => !ADVANCE_BY_ID.has(id));
   if (unknown.length) return c.json({ error: `Unknown advance: ${unknown.join(', ')}` }, 400);
+  const { region } = db.getPlayers().find(p => p.id === playerId)!;
+  const onOffer = new Set(advancesFor(region).map(a => a.id));
+  const foreign = (partial ? add as string[] : named).filter(id => !onOffer.has(id));
+  if (foreign.length) return c.json({ error: `Not a card of the ${BLOCK_LABEL[region]} block: ${foreign.join(', ')}` }, 400);
   const game = gameForCards(c);
   const ids = partial
     ? [...db.getPlayerAdvances(playerId).map(h => h.id), ...add as string[]].filter(id => !(remove as string[]).includes(id))
@@ -318,7 +323,7 @@ api.post('/players/:id/advances', async (c) => {
   // cards; the GM may change anything, to correct mistakes.
   if (!isAdminAuthed(c.req.raw)) {
     const err = playerAdvanceChangeError(db.getPlayerAdvances(playerId), ids, game.current_round, game.cities_phase === 1,
-      db.getCardsConfirmed(playerId));
+      db.getCardsConfirmed(playerId), startingCredits(db.getPlayers().length));
     if (err) return c.json({ error: err }, 409);
   }
   // A card the GM adds outside the buying phase was missed when it was bought:
@@ -341,7 +346,7 @@ api.post('/players/:id/advances/confirm', async (c) => {
     db.setCardsConfirmed(playerId, 0);
   } else {
     const err = confirmPurchaseError(db.getPlayerAdvances(playerId), game.current_round, game.cities_phase === 1,
-      db.getCardsConfirmed(playerId));
+      db.getCardsConfirmed(playerId), startingCredits(db.getPlayers().length));
     if (err) return c.json({ error: err }, 409);
     db.setCardsConfirmed(playerId, game.current_round);
   }
@@ -349,18 +354,21 @@ api.post('/players/:id/advances/confirm', async (c) => {
   return c.json({ ok: true });
 });
 
-// The one-time colour choice for a held Monument or Written Record. It can be
-// made while none is set or corrected in the round the card was bought, and is
-// locked after that, except for the GM correcting a mistake.
+// The colours of the credits a held card lets its player pick. Most are chosen
+// once (Monument, Written Record): while none is set or corrected in the round
+// the card was bought, and locked after that, except for the GM correcting a
+// mistake. Mechanical Clock and Esoteric Doctrine are used once per round.
 api.post('/players/:id/advances/:advance/choice', async (c) => {
   const playerId = playerParam(c);
   const card = ADVANCE_BY_ID.get(c.req.param('advance'));
   if (!card) return c.json({ error: 'Unknown advance' }, 404);
   const body = await readJson(c);
-  const err = creditChoiceError(card, body.choice);
+  const round = gameForCards(c).current_round;
+  const gm = isAdminAuthed(c.req.raw);
+  const err = creditChoiceError(card, body.choice,
+    { held: db.getPlayerAdvances(playerId), round, start: startingCredits(db.getPlayers().length), gm });
   if (err) return c.json({ error: err }, 400);
-  if (!db.setCreditChoice(playerId, card.id, body.choice as CreditChoice, gameForCards(c).current_round,
-    isAdminAuthed(c.req.raw))) {
+  if (!db.setCreditChoice(playerId, card.id, body.choice as CreditChoice, round, gm)) {
     return c.json({ error: `${card.name} is not held, or its colours are already chosen` }, 409);
   }
   broadcastState(playerId);

@@ -58,12 +58,13 @@ import { _setBackupDir } from '../src/services/backup.js';
 import { LIA_THRESHOLD, MAX_CITIES, MAX_POPULATION } from '../src/models/ast.js';
 import api from '../src/routes/api.js';
 import {
-  ADVANCES, ADVANCE_BY_ID, ADVANCE_GROUPS, MILITARY_ID, WONDER_ID, advanceFlags, advanceTotals, purchaseCost, startingCredits,
+  ADVANCES, ADVANCE_BY_ID, ADVANCE_GROUPS, MILITARY_ID, advancesFor, creditChoiceError, isPerRoundChoice, nothingToGiveUp, pickColour, WONDER_ID, advanceFlags, advanceTotals, purchaseCost, startingCredits,
   type CreditChoice, type HeldAdvance,
 } from '../src/shared/advances.js';
 import pages from '../src/routes/pages.js';
 import type { Database } from 'bun:sqlite';
-import type { FullState } from '../src/types.js';
+import type { FullState, Region } from '../src/types.js';
+import type { ScenarioId } from '../src/civs.js';
 
 const app = new Hono().route('/', pages).route('/api', api);
 let db: Database;
@@ -115,7 +116,7 @@ async function pagesRender(s: FullState): Promise<void> {
 
 // ─── Setup ───────────────────────────────────────────────────────────────────
 
-interface Setup { civNumbers: number[]; regionOverrides: Record<number, 'west' | 'east'> }
+interface Setup { civNumbers: number[]; regionOverrides: Record<number, Region> }
 
 /** Start a game with an official setup, the way the admin setup wizard does. */
 async function startGame(expert: boolean, setup: Setup): Promise<FullState> {
@@ -128,7 +129,7 @@ async function startGame(expert: boolean, setup: Setup): Promise<FullState> {
   return state();
 }
 
-async function recommendation(kind: 'west' | 'east' | 'combined', players: number): Promise<Setup> {
+async function recommendation(kind: ScenarioId, players: number): Promise<Setup> {
   const recs = (await (await call('GET', '/api/setup-recommendations')).json()) as Record<string, Record<number, Setup>>;
   return recs[kind]![players]!;
 }
@@ -147,7 +148,7 @@ function rng(seed: number): () => number {
 }
 
 interface Empire {
-  id: number; slug: string; skill: number; cities: number;
+  id: number; slug: string; region: Region; skill: number; cities: number;
   /** Trade cards left over from earlier rounds. */
   treasury: number;
   /** The cards as the player bought them — what the server must hold. */
@@ -159,7 +160,7 @@ interface Empire {
 /** A plausible table: empires grow at different speeds, buy cheap advances
  *  early and dearer ones later, lose cities to calamities now and then. */
 function makeEmpires(s: FullState, random: () => number): Empire[] {
-  return s.players.map(p => ({ id: p.id, slug: p.civ_slug, skill: 0.7 + random() * 0.6, cities: 0, treasury: 0, held: [], spent: 0 }));
+  return s.players.map(p => ({ id: p.id, slug: p.civ_slug, region: p.region, skill: 0.7 + random() * 0.6, cities: 0, treasury: 0, held: [], spent: 0 }));
 }
 
 /** A random split of a card's flexible credits, in steps of 5. */
@@ -184,7 +185,8 @@ async function buyCards(empires: Empire[], random: () => number, round: number):
     const price = (id: string) => purchaseCost([...e.held, { id, round }], round, start).total - purchaseCost(e.held, round, start).total;
     for (;;) {
       const owned = new Set(e.held.map(h => h.id));
-      const affordable = ADVANCES.filter(c => !owned.has(c.id) && price(c.id) <= budget);
+      const affordable = advancesFor(e.region).filter(c => !owned.has(c.id) && price(c.id) <= budget
+        && !nothingToGiveUp(c, round, before, start));
       if (!affordable.length) break;
       // Military now and then, the first empire's Wonder once it can afford
       // it; otherwise good value (price per VP), with some taste mixed in.
@@ -201,7 +203,16 @@ async function buyCards(empires: Empire[], random: () => number, round: number):
     if (e.held.length === before.length) continue;
     await post(`/api/players/${e.id}/advances`, { ids: e.held.map(h => h.id) }, true);
     for (const h of e.held.filter(h => h.round === round && ADVANCE_BY_ID.get(h.id)!.choiceCredits)) {
-      h.choice = randomChoice(ADVANCE_BY_ID.get(h.id)!.choiceCredits!, random);
+      const card = ADVANCE_BY_ID.get(h.id)!;
+      if (isPerRoundChoice(card)) continue;
+      if (card.choiceKind) {
+        const options = ADVANCE_GROUPS.map(g => pickColour(card, undefined, undefined, g).choice)
+          .filter(c => !creditChoiceError(card, c, { held: e.held, round, start }));
+        if (!options.length) continue;
+        h.choice = options[Math.floor(random() * options.length)]!;
+      } else {
+        h.choice = randomChoice(card.choiceCredits!, random);
+      }
       await post(`/api/players/${e.id}/advances/${h.id}/choice`, { choice: h.choice }, true);
     }
   }
@@ -261,7 +272,7 @@ async function playRound(empires: Empire[], random: () => number, round: number,
   // Cards are bought after calamities: a player can't buy during trade, and
   // can't untick a card bought in an earlier round.
   const probe = empires[round % empires.length]!;
-  const unheld = ADVANCES.find(c => !probe.held.some(h => h.id === c.id))!;
+  const unheld = advancesFor(probe.region).find(c => !probe.held.some(h => h.id === c.id))!;
   const early = await call('POST', `/api/players/${probe.id}/advances`, { ids: [...probe.held.map(h => h.id), unheld.id] }, true);
   expect(early.status, 'buying before calamities').toBe(409);
   const locked = probe.held.find(h => h.round < round);
@@ -387,7 +398,7 @@ async function playGame(seed: number, undoInRound: number): Promise<{ rounds: nu
 // ─── 1. Seeded random games ──────────────────────────────────────────────────
 
 describe('full games over the API', () => {
-  const games: Array<{ name: string; expert: boolean; kind: 'west' | 'east' | 'combined'; players: number; seed: number }> = [
+  const games: Array<{ name: string; expert: boolean; kind: ScenarioId; players: number; seed: number }> = [
     { name: 'Expert, 18 empires (combined)', expert: true, kind: 'combined', players: 18, seed: 1 },
     { name: 'Expert, 12 empires (combined)', expert: true, kind: 'combined', players: 12, seed: 2 },
     { name: 'Expert, 6 empires (West)', expert: true, kind: 'west', players: 6, seed: 3 },
@@ -397,6 +408,9 @@ describe('full games over the API', () => {
     { name: 'Basic, 5 empires (West)', expert: false, kind: 'west', players: 5, seed: 5 },
     { name: 'Basic, 7 empires (East)', expert: false, kind: 'east', players: 7, seed: 6 },
     { name: 'Basic, 14 empires (combined)', expert: false, kind: 'combined', players: 14, seed: 7 },
+    { name: 'Expert, 5 empires (Far East South)', expert: true, kind: 'south', players: 5, seed: 10 },
+    { name: 'Basic, 9 empires (Far East)', expert: false, kind: 'fareast', players: 9, seed: 11 },
+    { name: 'Expert, 30 empires (Silk Road)', expert: true, kind: 'silkroad', players: 30, seed: 12 },
   ];
 
   for (const g of games) {

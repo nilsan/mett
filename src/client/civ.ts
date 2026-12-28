@@ -20,7 +20,7 @@ import { AST_LEVELS, boardLevels, astNodeTitle, advancesOfTier, getAdvanceRequir
 import { getCivAstProfile } from '../civs.js';
 import { escapeHtml } from '../shared/html.js';
 import { DEFAULT_DIR, isCardSort, isReversible, isSortDir, renderCardList, renderCardOverview, sortLabel, type CardSort, type SortDir } from '../shared/advance-picker.js';
-import { startingCredits, type CreditChoice } from '../shared/advances.js';
+import { cheapCardCount, startingCredits, type CreditChoice } from '../shared/advances.js';
 import { bindPicker } from './picker.js';
 import { renderCivSummary } from '../shared/civ-summary.js';
 import { renderCalamityReference } from '../shared/calamity-panel.js';
@@ -29,7 +29,7 @@ const civEl = document.getElementById('civ-content');
 if (civEl) {
   const playerId = Number(civEl.dataset.playerId) || window.PLAYER_ID!;
 
-  // Colour splits being edited in a Monument / Written Record chooser, kept
+  // Credits being picked in a colour chooser, kept
   // here so a live re-render of the Cards tab doesn't wipe them.
   const choiceDrafts = new Map<string, CreditChoice>();
 
@@ -215,13 +215,13 @@ if (civEl) {
     syncPicker(state.advances[playerId] ?? [], game);
     const overview = document.getElementById('adv-overview');
     if (overview) overview.innerHTML = renderCardOverview(state.advances[playerId] ?? [], game.current_round,
-      !game.active ? undefined : { level: player.ast_level, civNumber: player.civ_number, expert, playerCount: player.player_count }, startingCredits(player.player_count));
-    syncCalamities((state.advances[playerId] ?? []).map(h => h.id), state.players.length);
+      !game.active ? undefined : { level: player.ast_level, civNumber: player.civ_number, expert, playerCount: player.player_count, region: player.region }, startingCredits(player.player_count));
+    syncCalamities((state.advances[playerId] ?? []).map(h => h.id), player, state.players);
     syncAst(player, census, game, state, expert);
   }
 
-  function syncCalamities(heldIds: string[], playerCount: number): void {
-    rerenderKeepingOpen('cal-ref', 'calamity', open => renderCalamityReference(heldIds, playerCount, open));
+  function syncCalamities(heldIds: string[], player: PlayerRow, players: PlayerRow[]): void {
+    rerenderKeepingOpen('cal-ref', 'calamity', open => renderCalamityReference(heldIds, players.length, open, player.region, players.map(p => p.region)));
   }
 
   function syncSummary(player: PlayerRow, census: { city_count: number | null } | null, game: FullState['game']): void {
@@ -231,10 +231,11 @@ if (civEl) {
 
   function syncPicker(held: FullState['advances'][number], game: FullState['game']): void {
     const focused = (document.activeElement as HTMLElement | null)?.dataset?.advance;
+    const me = lastState?.players.find(p => p.id === playerId);
     rerenderKeepingOpen('adv-picker', 'advanceRef', open => renderCardList(held, game.current_round,
       { canBuy: game.cities_phase === 1, drafts: choiceDrafts, sort: cardSort, dir: cardDir, open,
         over: !game.active, startCredits: startingCredits(lastState?.players.length ?? 0),
-        confirmed: lastState?.players.find(p => p.id === playerId)?.cards_confirmed ?? 0 }));
+        confirmed: me?.cards_confirmed ?? 0, region: me?.region }));
     if (focused) document.querySelector<HTMLElement>(`#adv-picker [data-advance="${focused}"]`)?.focus();
   }
 
@@ -473,7 +474,7 @@ if (civEl) {
       else if (nextLevel === null) middle = '<p class="ast-complete">Maximum A.S.T. position reached!</p>';
     }
 
-    const bar = renderAstBar(player.ast_level, expert);
+    const bar = renderAstBar(player, expert);
 
     return `
       <div class="ast-current">
@@ -535,7 +536,7 @@ if (civEl) {
         : advReq.advTier === 'medium' ? ' mid (≥100)'
         : advReq.advTier === 'expensive' ? ' expensive (≥200)'
         : '';
-      rows.push(`<span class="req-row${meetsAdv ? ' req-ok' : ' req-fail'}">${meetsAdv ? '✓' : '✗'} ${advReq.advCount === 17 ? 'all 17' : advReq.advCount} advances${tierLabel} <span class="req-have">(you have ${haveAdv})</span></span>`);
+      rows.push(`<span class="req-row${meetsAdv ? ' req-ok' : ' req-fail'}">${meetsAdv ? '✓' : '✗'} ${advReq.advTier === 'cheap' && advReq.advCount === cheapCardCount(player.region) ? `all ${advReq.advCount}` : advReq.advCount} advances${tierLabel} <span class="req-have">(you have ${haveAdv})</span></span>`);
     }
     if (advReq.advVpTotal !== undefined) {
       const meets = player.adv_points >= advReq.advVpTotal;
@@ -558,7 +559,7 @@ if (civEl) {
     </div>`;
   }
 
-  function renderAstBar(currentLevel: number, expert: boolean): string {
+  function renderAstBar({ ast_level: currentLevel, region }: PlayerRow, expert: boolean): string {
     const filtered = boardLevels(expert);
     const N = filtered.length;
     const nodes = filtered.map(l => {
@@ -566,7 +567,7 @@ if (civEl) {
         : l < currentLevel ? 'ast-node past'
         : 'ast-node future';
       const label = l === 0 ? 'S' : l;
-      return `<div class="${cls}" title="${astNodeTitle(l, expert)}">${label}</div>`;
+      return `<div class="${cls}" title="${astNodeTitle(l, expert, region)}">${label}</div>`;
     }).join('');
     const existing = document.querySelector('.ast-bar-wrap .ast-progress-grid');
     if (existing) {

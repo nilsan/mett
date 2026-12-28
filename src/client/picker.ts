@@ -5,10 +5,10 @@
 // Clicks in an advance card picker: Buy a card or undo it (the player's
 // Cards tab, renderCardList), tap a tile to hold or drop it (the GM's card
 // correction dialog, renderAdvancePicker), Confirm or Clear this round's
-// purchase (the GM may Reopen a confirmed one), and the Monument / Written
-// Record colour chooser.
+// purchase (the GM may Reopen a confirmed one), and the colour choosers under
+// Monument, Written Record and the Far East cards with credits to pick.
 
-import type { CreditChoice, HeldAdvance } from '../shared/advances.js';
+import { ADVANCE_BY_ID, pickColour, type AdvanceGroup, type CreditChoice, type HeldAdvance } from '../shared/advances.js';
 
 export interface PickerBinding {
   /** Whose cards the picker shows right now. */
@@ -36,6 +36,13 @@ export function bindPicker(picker: HTMLElement, b: PickerBinding): void {
       const id = change.dataset.choiceChange!;
       b.drafts.set(id, { ...(b.held().find(h => h.id === id)?.choice ?? {}) });
       b.rerender();
+      return;
+    }
+    const reset = target.closest<HTMLButtonElement>('[data-choice-reset]');
+    if (reset) {
+      const id = reset.dataset.choiceReset!;
+      b.drafts.delete(id);
+      await mettPost(`/api/players/${b.playerId()}/advances/${id}/choice`, { choice: {} });
       return;
     }
     if (target.closest('.adv-basket-confirm')) {
@@ -73,6 +80,13 @@ function flip(btn: HTMLButtonElement, on: boolean): void {
 
 async function onChooserClick(chooser: HTMLElement, target: HTMLElement, b: PickerBinding): Promise<void> {
   const cardId = chooser.dataset.choiceFor!;
+  const colour = target.closest<HTMLButtonElement>('[data-choice-colour]');
+  if (colour) { await onColourClick(cardId, colour, b); return; }
+  if (target.closest('[data-choice-cancel]')) {
+    b.drafts.delete(cardId);
+    b.rerender();
+    return;
+  }
   const total = Number(chooser.dataset.total);
   const read = (): CreditChoice => Object.fromEntries(
     Array.from(chooser.querySelectorAll<HTMLOutputElement>('.adv-choice-val'))
@@ -100,5 +114,22 @@ async function onChooserClick(chooser: HTMLElement, target: HTMLElement, b: Pick
   b.drafts.delete(cardId);
   // The broadcast usually arrives before this reply, while the draft still
   // kept the chooser open.
+  b.rerender();
+}
+
+/** A tap on a colour button saves the choice, or, for the first half of a
+ *  swap, keeps it as a draft and asks for the other colour. */
+async function onColourClick(cardId: string, btn: HTMLButtonElement, b: PickerBinding): Promise<void> {
+  const saved = b.held().find(h => h.id === cardId)?.choice;
+  const { choice, done } = pickColour(ADVANCE_BY_ID.get(cardId)!, saved, b.drafts.get(cardId), btn.dataset.choiceColour as AdvanceGroup);
+  if (!done) {
+    b.drafts.set(cardId, choice);
+    b.rerender();
+    return;
+  }
+  btn.disabled = true;
+  const res = await mettPost(`/api/players/${b.playerId()}/advances/${cardId}/choice`, { choice });
+  if (!res.ok) { btn.disabled = false; return; }
+  b.drafts.delete(cardId);
   b.rerender();
 }

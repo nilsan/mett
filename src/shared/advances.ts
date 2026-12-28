@@ -13,6 +13,9 @@
 //     it most; the two groups' credits are never combined.
 //   • Special credits printed at the bottom of a card discount one named card.
 
+import type { Region } from '../types.js';
+import { FAR_EAST_ADVANCES, FAR_EAST_SPECIAL_ABILITY_IDS } from './far-east-advances.js';
+
 export type AdvanceGroup = 'science' | 'arts' | 'crafts' | 'civics' | 'religion';
 
 export const ADVANCE_GROUPS: readonly AdvanceGroup[] = ['science', 'arts', 'crafts', 'civics', 'religion'];
@@ -32,13 +35,25 @@ export interface AdvanceCard {
   credits: Readonly<Partial<Record<AdvanceGroup, number>>>;
   /** Special credits to specific cards: advance id → amount. */
   special: Readonly<Record<string, number>>;
-  /** Extra credit tokens in colours the player picks once, when buying the
-   *  card, and keeps for the rest of the game (Monument 20, Written Record 10). */
+  /** Credit tokens in colours the player picks and keeps for the rest of the
+   *  game: Monument 20 and Written Record 10, plus some Far East cards, which
+   *  each have their own way of choosing (`choiceKind`). */
   choiceCredits?: number;
+  /** How the player picks them; unset = split over any colours, once. */
+  choiceKind?: ChoiceKind;
 }
 
-// Transcribed from the game's Civilization Advances – Strategy Explorer sheet,
-// one row per line of the sheet: tier 1 (1 VP) → tier 2 (3 VP) → tier 3 (6 VP).
+/** How a card's choiceCredits are picked:
+ *  - 'one-colour': all in one colour, when buying the card.
+ *  - 'give-up' (The Four Arts): pick the one colour to hand the amount in
+ *    from; the four others gain it, when buying the card.
+ *  - 'each-round' (Mechanical Clock): that much in one colour every turn.
+ *  - 'swap-each-round' (Esoteric Doctrine): every turn, that much may move
+ *    from one colour to another. */
+export type ChoiceKind = 'one-colour' | 'give-up' | 'each-round' | 'swap-each-round';
+
+// The cards of the West and East blocks, transcribed from the game's
+// Civilization Advances – Strategy Explorer sheet, one row per line of it: tier 1 (1 VP) → tier 2 (3 VP) → tier 3 (6 VP).
 // Each card gives a special credit to the next card in its row (10 from tier 1,
 // 20 from tier 2).
 export const ADVANCES: readonly AdvanceCard[] = [
@@ -112,27 +127,42 @@ export const ADVANCES: readonly AdvanceCard[] = [
   { id: 'advanced-military', name: 'Advanced Military', cost: 240, vp: 6, groups: ['civics'], credits: { science: 5, civics: 20 }, special: {} },
 ];
 
-export const ADVANCE_BY_ID: ReadonlyMap<string, AdvanceCard> = new Map(ADVANCES.map(a => [a.id, a]));
+/** Every card in the game, whichever block it belongs to: no id is shared. */
+export const ADVANCE_BY_ID: ReadonlyMap<string, AdvanceCard> = new Map([...ADVANCES, ...FAR_EAST_ADVANCES].map(a => [a.id, a]));
+
+/** The cards an empire in this block buys from. */
+export function advancesFor(region: Region | undefined): readonly AdvanceCard[] {
+  return region === 'fareast' ? FAR_EAST_ADVANCES : ADVANCES;
+}
 
 // Cards that set the other player flags (rulebook § Card-Specific Rules).
 export const MILITARY_ID = 'military';
 export const WONDER_ID = 'wonder-of-the-world';
-/** "There are 7 different Civilization Advances with special abilities." */
+/** Holders of any of these move after everyone else. */
+const MOVES_LAST_IDS: readonly string[] = [MILITARY_ID, 'military-strategy'];
+/** Any of these counts as a city on the A.S.T. */
+const COUNTS_AS_CITY_IDS: readonly string[] = [WONDER_ID, 'the-pinnacle-temple'];
+/** "There are 7 different Civilization Advances with special abilities." (West and East) */
 export const SPECIAL_ABILITY_IDS: readonly string[] = [
   'diaspora', 'fundamentalism', 'monotheism', 'politics', 'provincial-empire', 'trade-routes', 'universal-doctrine',
 ];
+
+/** Whether a card, of any block, has a special ability. */
+export const hasSpecialAbility = (id: string): boolean =>
+  SPECIAL_ABILITY_IDS.includes(id) || FAR_EAST_SPECIAL_ABILITY_IDS.includes(id);
 
 /** The players-row flags a set of held cards implies (1/0, as stored). */
 export function advanceFlags(ids: Iterable<string>): { military: number; wonder: number; special: number } {
   const held = new Set(ids);
   return {
-    military: held.has(MILITARY_ID) ? 1 : 0,
-    wonder: held.has(WONDER_ID) ? 1 : 0,
-    special: SPECIAL_ABILITY_IDS.some(id => held.has(id)) ? 1 : 0,
+    military: MOVES_LAST_IDS.some(id => held.has(id)) ? 1 : 0,
+    wonder: COUNTS_AS_CITY_IDS.some(id => held.has(id)) ? 1 : 0,
+    special: [...held].some(hasSpecialAbility) ? 1 : 0,
   };
 }
 
-/** Colour split of a card's choiceCredits: group → amount. */
+/** The credits a card's choice adds: group → amount. The Four Arts and
+ *  Esoteric Doctrine also take credits away, as negative amounts. */
 export type CreditChoice = Partial<Record<AdvanceGroup, number>>;
 
 /** A card a player holds, the round it was bought in and, for Monument and
@@ -143,11 +173,27 @@ export interface HeldAdvance {
   choice?: CreditChoice;
 }
 
+const added = (choice: CreditChoice = {}): number => Object.values(choice).reduce((sum, n) => sum + Math.max(0, n), 0);
+
+/** Whether a card's credits are picked turn by turn, not when buying it. */
+export const isPerRoundChoice = (card: AdvanceCard): boolean =>
+  card.choiceKind === 'each-round' || card.choiceKind === 'swap-each-round';
+
+/** How much of a turn-by-turn choice is still unused in `round`. A special
+ *  ability is used at the end of a turn, also the turn the card was bought
+ *  in, and what it gives counts from the next: hence one use per round since
+ *  the purchase. */
+export function perRoundCreditsLeft(card: AdvanceCard, held: HeldAdvance, round: number): number {
+  return Math.max(0, card.choiceCredits! * (round - held.round) - added(held.choice));
+}
+
 /** Whether a held card's colour choice may still be made or changed in
  *  `round`: while none is set, or during the round the card was bought until
  *  the player confirms that round's purchase (`confirmed`, the last round
- *  they confirmed). */
+ *  they confirmed). A turn-by-turn choice is open while a use is left. */
 export function creditChoiceOpen(held: HeldAdvance, round: number, confirmed = 0): boolean {
+  const card = ADVANCE_BY_ID.get(held.id);
+  if (card && isPerRoundChoice(card)) return perRoundCreditsLeft(card, held, round) > 0;
   return !held.choice || (held.round === round && confirmed < round);
 }
 
@@ -158,12 +204,22 @@ export function advanceLocked(held: HeldAdvance, round: number, confirmed = 0): 
   return held.round < round || held.round <= confirmed;
 }
 
+/** Whether a player holds too few credits in every colour to hand in what The
+ *  Four Arts costs. "Discarding a credit token worth 10 is considered part of
+ *  the purchase cost" and it must be held before the purchase (Far East
+ *  rulebook, p. 40), so they can't buy it; only the GM can enter it. */
+export function nothingToGiveUp(card: AdvanceCard, round: number, held: readonly HeldAdvance[], start = 0): boolean {
+  if (card.choiceKind !== 'give-up') return false;
+  const had = colourCredits(held, round, start);
+  return ADVANCE_GROUPS.every(g => had[g] < card.choiceCredits!);
+}
+
 /** Why a player may not change their cards from `held` to `ids` in `round`,
  *  or null when they may. Cards are bought in phase 12, after calamities
  *  (`buyingOpen`), and lock when the round ends or the player confirms the
  *  purchase (`confirmed`, the last round they confirmed). */
 export function playerAdvanceChangeError(held: readonly HeldAdvance[], ids: readonly string[],
-  round: number, buyingOpen: boolean, confirmed = 0): string | null {
+  round: number, buyingOpen: boolean, confirmed = 0, start = 0): string | null {
   const want = new Set(ids);
   const had = new Set(held.map(h => h.id));
   const changed = want.size !== had.size || [...want].some(id => !had.has(id));
@@ -174,36 +230,99 @@ export function playerAdvanceChangeError(held: readonly HeldAdvance[], ids: read
   }
   // Outside phase 12 nothing changes, not even a card ticked this round.
   if (!buyingOpen && changed) return 'Cards are bought after calamities are resolved';
+  const short = ids.map(id => ADVANCE_BY_ID.get(id)).find(c => c && !had.has(c.id) && nothingToGiveUp(c, round, held, start));
+  if (short) return `${short.name} costs ${short.choiceCredits} credits of one colour, and you have no colour with that many`;
   return null;
 }
 
 /** Why a player may not confirm this round's purchase, or null when they
  *  may: only while buying, once, with at least one card, and with the colours
- *  of a new Monument / Written Record chosen. */
+ *  of a new Monument, Written Record or the like chosen, if there is anything
+ *  to choose. `start` = the credits they began with in every colour. */
 export function confirmPurchaseError(held: readonly HeldAdvance[], round: number, buyingOpen: boolean,
-  confirmed = 0): string | null {
+  confirmed = 0, start = 0): string | null {
   if (!buyingOpen) return 'Cards are bought after calamities are resolved';
   if (confirmed >= round) return 'Your cards for this round are already confirmed';
   const fresh = held.filter(h => h.round === round);
   if (!fresh.length) return 'No cards bought this round';
-  const unchosen = fresh.filter(h => ADVANCE_BY_ID.get(h.id)?.choiceCredits && !h.choice);
+  const unchosen = fresh.filter(h => {
+    const card = ADVANCE_BY_ID.get(h.id);
+    return card?.choiceCredits && !isPerRoundChoice(card) && !h.choice && !nothingToGiveUp(card, h.round, held, start);
+  });
   if (unchosen.length) return `Choose the colours of ${unchosen.map(h => ADVANCE_BY_ID.get(h.id)!.name).join(' and ')} first`;
   return null;
 }
 
-/** Why `choice` is not a valid colour split for `card`, or null if it is: the
- *  card must offer choiceCredits, and the amounts — multiples of 5 in real
- *  groups — must add up to exactly that. */
-export function creditChoiceError(card: AdvanceCard, choice: unknown): string | null {
-  if (!card.choiceCredits) return `${card.name} has no credits to choose`;
+/** Where a choice is made: the player's cards, the round, the credits they
+ *  started with, and whether it is the GM correcting a mistake. */
+export interface ChoiceContext { held: readonly HeldAdvance[]; round: number; start?: number; gm?: boolean }
+
+/** Why `choice` is not a valid set of credits for `card`, or null if it is.
+ *  The kinds that depend on the player's other credits or on the round need
+ *  `ctx`; without it only the shape of the choice is checked. */
+export function creditChoiceError(card: AdvanceCard, choice: unknown, ctx?: ChoiceContext): string | null {
+  const amount = card.choiceCredits;
+  if (!amount) return `${card.name} has no credits to choose`;
   if (typeof choice !== 'object' || choice === null || Array.isArray(choice)) return 'choice must be an object of group amounts';
+  const takesAway = card.choiceKind === 'give-up' || card.choiceKind === 'swap-each-round';
   let sum = 0;
   for (const [g, n] of Object.entries(choice)) {
     if (!ADVANCE_GROUPS.includes(g as AdvanceGroup)) return `Unknown group: ${g}`;
-    if (!Number.isInteger(n) || (n as number) < 0 || (n as number) % 5 !== 0) return 'Amounts must be multiples of 5';
-    sum += n as number;
+    if (!Number.isInteger(n) || (!takesAway && n < 0) || n % 5 !== 0) return 'Amounts must be multiples of 5';
+    sum += n;
   }
-  return sum === card.choiceCredits ? null : `${card.name} gives ${card.choiceCredits} credits to choose, not ${sum}`;
+  const picked = choice as CreditChoice;
+  const values = ADVANCE_GROUPS.map(g => picked[g] ?? 0);
+  const mine = ctx?.held.find(h => h.id === card.id);
+  switch (card.choiceKind) {
+    case undefined:
+      return sum === amount ? null : `${card.name} gives ${amount} credits to choose, not ${sum}`;
+    case 'one-colour':
+      return sum === amount && values.includes(amount) ? null : `${card.name} gives ${amount} credits in one colour`;
+    case 'give-up': {
+      const from = ADVANCE_GROUPS.find(g => picked[g] === -amount);
+      if (!from || values.filter(n => n === amount).length !== 4) {
+        return `${card.name} takes ${amount} credits of one colour and gives ${amount} in each of the others`;
+      }
+      if (ctx && mine && colourCredits(ctx.held, mine.round, ctx.start)[from] < amount) {
+        return `You had no ${amount} credits to hand in there before this purchase`;
+      }
+      return null;
+    }
+    case 'each-round':
+    case 'swap-each-round': {
+      if (values.some(n => n % amount !== 0)) return `Amounts must be multiples of ${amount}`;
+      if (card.choiceKind === 'swap-each-round' && sum !== 0) return `${card.name} swaps credits, it does not add any`;
+      if (!ctx || !mine) return null;
+      if (added(picked) > amount * (ctx.round - mine.round)) return `${card.name} gives ${amount} credits once per round`;
+      // Tokens taken in earlier turns stay where they are.
+      if (card.choiceKind === 'each-round') {
+        return !ctx.gm && ADVANCE_GROUPS.some(g => (picked[g] ?? 0) < (mine.choice?.[g] ?? 0))
+          ? 'Credits already taken can’t be moved, ask the GM to correct them' : null;
+      }
+      const others = colourCredits(ctx.held.filter(h => h !== mine), ctx.round, ctx.start);
+      return ADVANCE_GROUPS.some(g => others[g] + (picked[g] ?? 0) < 0) ? `You don’t have ${amount} credits to swap there` : null;
+    }
+  }
+}
+
+/** The choice after tapping colour `g` for a card picked by colour buttons
+ *  (every kind but the free split). Swapping takes two taps, first the colour
+ *  to give and then the one to get: until the second, `done` is false. */
+export function pickColour(card: AdvanceCard, saved: CreditChoice | undefined, draft: CreditChoice | undefined,
+  g: AdvanceGroup): { choice: CreditChoice; done: boolean } {
+  const amount = card.choiceCredits!;
+  const plus = (c: CreditChoice, group: AdvanceGroup, n: number): CreditChoice => ({ ...c, [group]: (c[group] ?? 0) + n });
+  switch (card.choiceKind) {
+    case 'give-up':
+      return { choice: Object.fromEntries(ADVANCE_GROUPS.map(x => [x, x === g ? -amount : amount])), done: true };
+    case 'each-round':
+      return { choice: plus(saved ?? {}, g, amount), done: true };
+    case 'swap-each-round':
+      return draft ? { choice: plus(draft, g, amount), done: true } : { choice: plus(saved ?? {}, g, -amount), done: false };
+    default:
+      return { choice: { [g]: amount }, done: true };
+  }
 }
 
 /** Tier counts and VP total for a set of held cards, in the shape of the
@@ -223,6 +342,9 @@ export function advanceTotals(ids: Iterable<string>, catalogue: ReadonlyMap<stri
   return t;
 }
 
+/** How many cards cost under 100 in a block: the Late Iron Age asks for all. */
+export const cheapCardCount = (region: Region | undefined): number => advancesFor(region).filter(c => c.vp === 1).length;
+
 /** The credit tokens every player starts with, in each colour, by the number
  *  of empires in the game. */
 export function startingCredits(playerCount: number): number {
@@ -241,6 +363,8 @@ export function colourCredits(held: readonly HeldAdvance[], round = Infinity, st
     if (!card || h.round >= round) continue;
     for (const g of ADVANCE_GROUPS) total[g] += (card.credits[g] ?? 0) + (h.choice?.[g] ?? 0);
   }
+  // A swapped credit can lose its source when the GM corrects a card.
+  for (const g of ADVANCE_GROUPS) total[g] = Math.max(0, total[g]);
   return total;
 }
 
@@ -300,13 +424,14 @@ export function purchaseCost(held: readonly HeldAdvance[], round: number, start 
   return { total: [...prices.values()].reduce((a, b) => a + b, 0), prices };
 }
 
-/** What every card costs the player in `round`: a card bought this round, its
+/** What every card in `cards` (the player's block's) costs in `round`: a card bought this round, its
  *  share of the purchase; a card not held, what ticking it adds to this
  *  round's total (so Library and Anatomy count); an earlier card, its print. */
-export function priceList(held: readonly HeldAdvance[], round: number, start = 0): Map<string, number> {
+export function priceList(held: readonly HeldAdvance[], round: number, start = 0,
+  cards: readonly AdvanceCard[] = ADVANCES): Map<string, number> {
   const now = purchaseCost(held, round, start);
   const out = new Map<string, number>();
-  for (const c of ADVANCES) {
+  for (const c of cards) {
     const h = held.find(x => x.id === c.id);
     if (h) out.set(c.id, h.round < round ? c.cost : now.prices.get(c.id) ?? c.cost);
     else out.set(c.id, purchaseCost([...held, { id: c.id, round }], round, start).total - now.total);

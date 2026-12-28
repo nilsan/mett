@@ -8,7 +8,7 @@
  */
 
 import type { FullState, Region } from '../types.js';
-import type { SetupRecommendation } from '../civs.js';
+import type { ScenarioId, SetupRecommendation } from '../civs.js';
 import { startingCredits, type CreditChoice } from '../shared/advances.js';
 import { renderAdvancePicker } from '../shared/advance-picker.js';
 import { bindPicker } from './picker.js';
@@ -60,8 +60,8 @@ function bindVisibilityToggle(toggleId: string, sectionId: string, storageKey: s
 // ─────────────────────────────────────────────────────────────────────────
 function initSetup(): void {
   const allCivs = window.ALL_CIVS ?? [];  // injected by server
-  type Scenarios = Record<'west' | 'east' | 'combined', Record<number, SetupRecommendation>>;
-  let scenarioData: Scenarios = { west: {}, east: {}, combined: {} };
+  type Scenarios = Partial<Record<ScenarioId, Record<number, SetupRecommendation>>>;
+  let scenarioData: Scenarios = {};
   let currentSelection: SelectedCiv[] = [];
 
   const playerCountSelect = byId<HTMLSelectElement>('player-count')!;
@@ -76,24 +76,36 @@ function initSetup(): void {
     .then(r => r.json() as Promise<Scenarios>)
     .then(data => {
       scenarioData = data;
+      offerScenarios();
       applyRecommendation();
     });
 
   playerCountSelect.addEventListener('change', () => {
-    const n = parseInt(playerCountSelect.value, 10);
-    scenarioToggleRow.style.display = n <= 9 ? '' : 'none';
+    offerScenarios();
     applyRecommendation();
   });
 
-  qsa<HTMLInputElement>('input[name="scenario"]').forEach(radio => {
+  const scenarioRadios = qsa<HTMLInputElement>('input[name="scenario"]');
+  scenarioRadios.forEach(radio => {
     radio.addEventListener('change', () => applyRecommendation());
   });
 
+  /** Show the scenarios this player count can be played in; keep the chosen
+   *  one if it is among them, else take the first. */
+  function offerScenarios(): void {
+    const n = parseInt(playerCountSelect.value, 10);
+    const offered = scenarioRadios.filter(r => {
+      const has = !!scenarioData[r.value as ScenarioId]?.[n];
+      r.closest('label')!.hidden = !has;
+      return has;
+    });
+    if (offered.length && !offered.some(r => r.checked)) offered[0]!.checked = true;
+    scenarioToggleRow.style.display = offered.length > 1 ? '' : 'none';
+  }
+
   function getScenario(): SetupRecommendation | null {
     const n = parseInt(playerCountSelect.value, 10);
-    if (n >= 10) return scenarioData.combined[n] ?? null;
-    const side = checkedValue('scenario', 'west') === 'east' ? 'east' : 'west';
-    return scenarioData[side][n] ?? null;
+    return scenarioData[checkedValue('scenario', '') as ScenarioId]?.[n] ?? null;
   }
 
   function applyRecommendation(): void {
@@ -186,7 +198,7 @@ function initSetup(): void {
       const n = parseInt(playerCountSelect.value, 10);
       const expert = parseInt(checkedValue('game-mode', '1'), 10);
       const rounds = parseInt(simRoundsSlider?.value ?? '8', 10);
-      const scenario = n <= 9 ? checkedValue('scenario', 'west') : 'combined';
+      const scenario = checkedValue('scenario', '');
       const res = await mettPost('/api/debug/simulate', { expert, player_count: n, rounds, scenario, delay_ms: 300 });
       if (res.ok) location.reload();
       else { simBtn.textContent = origText; simBtn.disabled = false; }
@@ -380,8 +392,9 @@ function initActive(): void {
   const gmDrafts = new Map<string, CreditChoice>();
   const renderGmCards = () => {
     if (!gmPicker || !gmState || !gmDialog?.open) return;
+    const gm = gmState.players.find(p => p.id === gmPlayer);
     gmPicker.innerHTML = renderAdvancePicker(gmState.advances[gmPlayer] ?? [], gmState.game.current_round,
-      { drafts: gmDrafts, over: !gmState.game.active, startCredits: startingCredits(gmState.players.length), confirmed: gmState.players.find(p => p.id === gmPlayer)?.cards_confirmed ?? 0 });
+      { drafts: gmDrafts, over: !gmState.game.active, startCredits: startingCredits(gmState.players.length), confirmed: gm?.cards_confirmed ?? 0, region: gm?.region });
   };
   if (gmDialog && gmPicker) {
     bindPicker(gmPicker, {

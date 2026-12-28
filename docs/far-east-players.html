@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Far East rules overview</title>
+<meta name="claude:search" content="Overview of what changes in Mega Empires: The Far East and The Silk Road for players who know The West and The East. Covers pirate ships, rivers, events, new calamities, the 45 new advances, setup by player count and scoring. A rules summary or cheat sheet to read before a game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--sea:light-dark(#0f4f86,#0a2f52);--shoal:light-dark(#a9dbe8,#1d5872);--bg:light-dark(#fff,#0d1a24);--ink:light-dark(#13242e,#e6eef2);--mute:light-dark(#4a5d68,#a3b5bf);--red:light-dark(#c4122f,#ff7285);--line:light-dark(#cfdbe1,#2b404d);--pale:light-dark(#e4f3f7,#12303f);--good:light-dark(#0b6b3a,#6fd39b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+header,section,footer{padding:clamp(28px,4vw,56px) max(16px,calc((100vw - 1120px)/2))}
+header{background:var(--sea);color:#fff;padding-bottom:0}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 14px;font-weight:800;max-width:18ch}
+h2{font-size:clamp(25px,3.2vw,34px);line-height:1.12;margin:0 0 14px;font-weight:800;max-width:26ch}
+h3{font-size:18px;margin:0 0 6px;line-height:1.25}
+p{margin:0 0 12px;max-width:68ch}ul,ol{margin:0 0 12px;padding-left:22px;max-width:68ch}li{margin:5px 0}
+header p{font-size:18px}
+svg{display:block;width:100%;height:auto;margin-top:18px}
+svg text{font:600 17px Overpass,system-ui,sans-serif;fill:#fff}
+nav{position:static;background:var(--red);display:flex;gap:4px;padding:0 max(12px,calc((100vw - 1128px)/2))}
+nav a{color:light-dark(#fff,#1a0508);text-decoration:none;font-weight:600;padding:12px 10px;white-space:nowrap}
+nav a:focus-visible{outline:3px solid currentColor;outline-offset:-5px}
+.scroll{overflow-x:auto}.scroll a{flex:none}
+.tint{background:var(--pale)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:26px 40px;margin-top:22px}
+.grid p,.grid ul{margin-bottom:0}
+table{border-collapse:collapse;width:100%;margin:16px 0}
+th,td{text-align:left;vertical-align:top;padding:9px 14px 9px 0;border-bottom:1px solid var(--line)}
+th{font-weight:800}td:first-child{font-weight:600}
+.note{color:var(--mute);font-size:15px}
+b.up{color:var(--good)}b.dn{color:var(--red)}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:2}}
+@media(max-width:600px){svg text{font-size:25px}table{font-size:15px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0 3px 7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;font-weight:400;color:var(--mute)}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<header>
+<h1>The Far East: same game, with pirates, rivers and events</h1>
+<p>For players who know The West or The East. The 13 phases, the trading and the race along the A.S.T. are the ones you know. Pirate ships at sea, downstream river movement and events at the end of a turn are new, and so is every advance card.</p>
+<svg viewBox="0 0 1120 300" role="img" aria-label="A ship pays a grain card worth 4 to a pirate ship. The payer moves the pirates up to 4 steps, places 4 barbarian tokens there, and draws a card from stack 1 or 2.">
+<path d="M0 70C70 40 120 95 190 78S300 20 330 0H0z" fill="#d9b24a"/><path d="M0 92C80 62 130 118 205 98S330 40 365 0" fill="none" stroke="#a9dbe8" stroke-width="16" opacity=".55"/>
+<path d="M1120 300V95c-60-18-90 20-150 14s-88 52-70 92 10 70-25 99z" fill="#c4122f"/><path d="M850 300c38-32 40-60 26-98s8-112 82-112 96-34 162-20" fill="none" stroke="#a9dbe8" stroke-width="16" opacity=".55"/>
+<path d="M330 172H470M610 172H812" stroke="#fff" stroke-width="4" stroke-dasharray="3 11" stroke-linecap="round"/><path d="M808 160l24 12-24 12z" fill="#fff"/>
+<g transform="translate(205 118)"><path d="M0 58h118l-20 30H20z" fill="#f4e6c4"/><path d="M20 73h88l-10 15H20z" fill="#c9b27c"/><path d="M57 0v58" stroke="#f4e6c4" stroke-width="5"/><path d="M62 4c34 8 44 28 42 48H62z" fill="#fff"/><path d="M52 12C28 20 18 36 18 52h34z" fill="#dfeaf0"/></g>
+<g transform="translate(480 104)"><path d="M0 66h130l-22 36H22z" fill="#1b1b1f"/><path d="M22 84h97l-11 18H22z" fill="#000"/><path d="M42 6v60M88 0v66" stroke="#1b1b1f" stroke-width="5"/><path d="M46 8l32 8v42l-32 4zM92 2l30 10v42l-30 6z" fill="#35353c"/><path d="M46 24l32 5M46 42l32 2M92 20l30 6M92 40l30 2" stroke="#6b6b75" stroke-width="3"/></g>
+<g transform="translate(372 96) rotate(-7)"><rect width="46" height="64" rx="5" fill="#f3c64e"/><rect x="4" y="4" width="38" height="56" rx="3" fill="none" stroke="#7a5510" stroke-width="2"/><text x="23" y="45" text-anchor="middle" style="fill:#3b2705;font-size:36px;font-weight:800">4</text></g>
+<g fill="#111" stroke="#fff" stroke-width="2" transform="translate(43 0)"><rect x="925" y="160" width="28" height="28"/><rect x="961" y="160" width="28" height="28"/><rect x="925" y="196" width="28" height="28"/><rect x="961" y="196" width="28" height="28"/></g>
+<text x="264" y="244" text-anchor="middle">You pay a 4</text><text x="545" y="244" text-anchor="middle">Pirates move 4</text><text x="1000" y="258" text-anchor="middle">4 barbarians land</text>
+</svg>
+</header>
+<nav class="scroll" aria-label="Sections"><a href="#new">New rules</a><a href="#advances">Advances</a><a href="#calamities">Calamities</a><a href="#events">Events</a><a href="#setup">Setup</a><a href="#ast">A.S.T.</a><a href="#big">12–30 players</a></nav>
+
+<section id="new">
+<h2>What is new on the map</h2>
+<div class="grid">
+<div><h3>Pirate ships charge tribute</h3><p>One pirate ship per player lies at sea. To sail onto a coast with one, put a commodity worth 1 or more face up there. You pay each pirate ship once a turn. Building a ship there, or leaving, is free.</p></div>
+<div><h3>The highest payer moves the pirates</h3><p>After everyone has moved, the highest tribute may move that pirate ship up to its value in steps. That many barbarian tokens land where it stops. The first to pay wins a tie.</p></div>
+<div><h3>Tribute gives a card back</h3><p>Everyone who paid draws a card from a stack of up to half the tribute's value, rounded down. A 4 draws from stack 1 or 2.</p></div>
+<div><h3>Rivers carry you downstream</h3><p>Tokens that start in an area with a river may move 2 steps along its arrows. They can't take the second step if the first one lands them in a conflict situation, and they can't also board a ship that turn.</p></div>
+<div><h3>Walls block land movement</h3><p>The Great Wall lets its owner build walls on land borders. Tokens can't cross them, unless their owner has The Great Wall or Gunpowder. Special abilities don't work across a wall. Walls stay for the rest of the game.</p></div>
+<div><h3>Conflict after special abilities</h3><p>Phase 11 now starts by resolving any conflict left by calamities and special abilities. Then come surplus population and city support, as before.</p></div>
+</div>
+</section>
+
+<section id="advances" class="tint">
+<h2>45 new advances: 15 of each price band</h2>
+<p>The West and The East have 51 cards, 17 in each band. The bands still give 1, 3 and 6 VP. A cheap card still gives 10 credit to one middle card, and that one gives 20 to one expensive card. There are 13 special abilities, up from 7.</p>
+<h3>Cards you will recognise</h3>
+<table class="stack"><thead><tr><th>Far East</th><th>Closest to</th><th>What differs</th></tr></thead><tbody>
+<tr><td>Military Strategy</td><td>Military</td><td>You still move last. It doesn't override Diplomacy.</td></tr>
+<tr><td>The Pinnacle Temple</td><td>Wonder of the World</td><td>Still counts as a city on the A.S.T. The extra trade card costs 5 treasury, from any stack.</td></tr>
+<tr><td>Administrative System</td><td>Monarchy</td><td>Raise your tax by 1. Extortion costs you more.</td></tr>
+<tr><td>Advanced Tax System</td><td>Democracy</td><td>No tax revolts, and up to 10 treasury each turn.</td></tr>
+<tr><td>Horsemanship</td><td>Roadbuilding</td><td>2 steps over land, but your hand limit goes down by 1.</td></tr>
+<tr><td>Rigging and Knotting</td><td>Cloth Making</td><td>Ships move 5 steps. Also helps against Typhoon.</td></tr>
+<tr><td>Magnetic Compass</td><td>Astronavigation</td><td>Ships cross open sea. Also speeds one token through each 0 area.</td></tr>
+<tr><td>Maritime Dominance</td><td>Naval Warfare</td><td>Ships carry 6. You can also move pirate ships and add 3 barbarians to each.</td></tr>
+<tr><td>Religious Conversion</td><td>Monotheism</td><td>Takes one city next to you by land, not a whole area. Works on pirate cities.</td></tr>
+<tr><td>Political Influence</td><td>Politics</td><td>Takes an area by land, by water or where your ship is. You give its owner a card worth 2 or more.</td></tr>
+<tr><td>Treasure Voyages</td><td>Provincial Empire and Mining</td><td>Neighbours discard a card and you gain treasury. Treasury counts double when you buy advances.</td></tr>
+<tr><td>Silk Routes</td><td>Trade Empire</td><td>The substitute card must be worth more than the one it replaces.</td></tr>
+</tbody></table>
+<p class="note">The pairing is ours, by effect. The rulebook treats them as different cards.</p>
+<div class="grid">
+<div><h3>Cards that are really new</h3><ul><li><b>Mechanical Clock:</b> 10 credit in a colour you choose, every turn.</li><li><b>The Four Arts:</b> 10 credit in four colours, for a 10 token of the fifth.</li><li><b>Alchemy:</b> name a commodity and pay its value. If it is on top of the stack you pick, it is yours.</li><li><b>Primal Philosophy:</b> with the fewest advances of all, take a 1 VP card free.</li></ul></div>
+<div><h3>In a fight</h3><ul><li><b>Gunpowder:</b> take cities with 5 tokens, whatever the defender holds, and cross walls.</li><li><b>Martial Arts:</b> your opponents lose 2 tokens in the first round.</li><li><b>School of Principle:</b> your cities need 2 more attackers.</li><li><b>Shamanism:</b> save your first token in one area each turn.</li></ul></div>
+</div>
+</section>
+
+<section id="calamities">
+<h2>Ten calamities change, six stay the same</h2>
+<p>There are still two major calamities in each stack from 2 to 9. Superstition, Barbarian Hordes, Epidemic, Civil Disorder and Iconoclasm hit as hard as before. Regression still costs one step.</p>
+<table class="stack"><thead><tr><th>Stack</th><th>Before</th><th>Far East</th><th>What it does</th></tr></thead><tbody>
+<tr><td>2</td><td>Volcanic Eruption</td><td>Seismic Activity</td><td>Destroy 1 of your cities. You may reduce a neighbour's city.</td></tr>
+<tr><td>2</td><td>Treachery</td><td>Betrayal</td><td>You lose everything in 1 area that the beneficiary picks, not just a city.</td></tr>
+<tr><td>3</td><td>Famine</td><td>Drought</td><td>Reduce 2 cities, and 3 others reduce 1. Each also takes 5 damage in areas with limit 1 or 2.</td></tr>
+<tr><td>3</td><td>Slave Revolt</td><td>Rebellion</td><td>Reduce 1 city if you have 4–5, 2 if you have 6–7, 3 if you have 8–9.</td></tr>
+<tr><td>4</td><td>Flood</td><td>Raging River</td><td>10 damage along your most populated river. Everyone downstream takes 5.</td></tr>
+<tr><td>5</td><td>Civil War</td><td>Splintered Empire</td><td>You lose unit points equal to twice your cities. You choose them.</td></tr>
+<tr><td>6</td><td>Cyclone</td><td>Typhoon</td><td>Reduce 3 cities on one open sea. Everyone else on it reduces 1, not 2.</td></tr>
+<tr><td>7</td><td>Tyranny</td><td>Intrigue</td><td>Like Splintered Empire, but the beneficiary chooses.</td></tr>
+<tr><td>8</td><td>Corruption</td><td>Extortion</td><td>Discard commodities worth 15, up from 10. Sets count at set value.</td></tr>
+<tr><td>9</td><td>Piracy</td><td>Pirate Invasion</td><td>2 cities turn pirate, 3 if you have a city beside a pirate ship. River cities are at risk too.</td></tr>
+</tbody></table>
+<p>With 3–4 players, Drought, Epidemic and Pirate Invasion hit 1 other player, and so does Iconoclasm. You can hold 2 calamities with 3–8 players. With 9–11 it is 3, at most 2 of them major.</p>
+<div class="grid">
+<div><h3>Left on the Market board (3–4 players)</h3><p>Eight calamities still strike if nobody holds them at the end of trading. Drought, Epidemic, Iconoclasm and Pirate Invasion pick a victim. Barbarian Hordes puts 5 barbarians on the map. Splintered Empire and Intrigue give the beneficiary a pirate city or up to 5 barbarian tokens. Regression moves a player who is alone in last place one step <b class="up">forward</b>.</p></div>
+<div><h3>Minor calamities (9–11 players)</h3><p>There are eight new ones, resolved first, and advances don't affect them. You can pay treasury to escape Wildfires, Deforestation and Trade Disruption. Anarchy turns your largest stack of tokens into barbarians.</p></div>
+</div>
+</section>
+
+<section id="events" class="tint">
+<h2>Events strike when the turn marker reaches them</h2>
+<p><b>Pirate Incursion is always in the game.</b> At the end of turn 5, each player moves a pirate ship one step, onto a coast with someone's tokens or city if possible. The lowest census goes first.</p>
+<p><b>The Zodiac module is optional.</b> Nine of 15 tokens go face down on turns 7–15. Three of the 15 are blank. Several help whoever is behind:</p>
+<div class="grid">
+<div><h3>Help</h3><ul><li><b>Dragon:</b> two or more steps behind the leader? Move 1 step up the A.S.T.</li><li><b>Horse:</b> the fewest advances? Take a 1 VP card free.</li><li><b>Dog, Rabbit:</b> the fewest cities? Build a city, or draw a trade card.</li><li><b>Rat:</b> rebuild one city that calamities reduced this turn.</li><li><b>Tiger:</b> draw a card from a stack up to your number of ships.</li><li><b>Snake:</b> swap a 20 credit token for another colour.</li></ul></div>
+<div><h3>Hurt</h3><ul><li><b>Pig, Goat:</b> A.S.T. marker level with the turn marker? Reduce 1 city, or 2 with Goat. Nothing happens if every player is level.</li><li><b>Monkey:</b> move 1 token per city from stock to treasury.</li><li><b>Ox:</b> pirate ships move again, up to 2 steps.</li><li><b>Rooster:</b> 3 barbarians in every area with a pirate ship.</li></ul></div>
+</div>
+</section>
+
+<section id="setup">
+<h2>North, South or both, by player count</h2>
+<table class="stack"><thead><tr><th>Players</th><th>Empires</th><th>You start with</th></tr></thead><tbody>
+<tr><td>3</td><td>North: Mongol, Heian, Ming. South: Dai Viet, Khmer, Srivijaya</td><td>10 credit in every colour, Cultural Heritage</td></tr>
+<tr><td>4</td><td>Add Song (North) or Majapahit (South)</td><td>5 credit in every colour, Cultural Heritage</td></tr>
+<tr><td>5</td><td>Add Tang (North) or Sulawesi (South)</td><td>10 credit in every colour</td></tr>
+<tr><td>6</td><td>Ming, Song, Tang, Dai Viet, Khmer, Srivijaya</td><td>5 credit in every colour</td></tr>
+<tr><td>7</td><td>Mongol, Heian, Ming, Song, Tang, Dai Viet, Khmer</td><td>Nothing</td></tr>
+<tr><td>8</td><td>The empires for 6 players, plus Mongol and Majapahit</td><td>Nothing</td></tr>
+<tr><td>9–11</td><td>Add Heian, then Sulawesi, then Tibet (needs The Silk Road)</td><td>Nothing</td></tr>
+</tbody></table>
+<div class="grid">
+<div><h3>3–4 players trade on the Market board</h3><p>As in the 3–4 player scenarios for The West and The East: place 2 cards, take 2 cards of equal or lower value. Cultural Heritage replaces one missing card in a set, once per game.</p></div>
+<div><h3>5 or more trade with each other</h3><p>At least 3 cards each way, and the first two you name must be true. By default you can still only buy extra cards from stack 9, for 15 treasury.</p></div>
+<div><h3>Time to set aside</h3><p>Basic with 3–5 players takes 6–8 hours, and 10–11 hours with 6–11. Expert adds about 2. The Short Game starts at turn 10 and takes 4–5 hours with 3–5 players, 6–7 with more.</p></div>
+</div>
+</section>
+
+<section id="ast" class="tint">
+<h2>The A.S.T. asks for the same things</h2>
+<table class="stack"><thead><tr><th>Era</th><th>Basic</th><th>Expert</th></tr></thead><tbody>
+<tr><td>1</td><td>Nothing</td><td>Nothing</td></tr>
+<tr><td>2</td><td>2 cities</td><td>3 cities</td></tr>
+<tr><td>3</td><td>3 cities, 3 advances</td><td>3 cities, 5 VP in advances</td></tr>
+<tr><td>4</td><td>3 cities, 3 advances worth 3 VP or more</td><td>4 cities, 12 advances</td></tr>
+<tr><td>5</td><td>4 cities, 2 advances worth 6 VP</td><td>5 cities, 10 advances worth 1 VP, 38 VP in advances</td></tr>
+<tr><td>6</td><td>5 cities, 3 advances worth 6 VP</td><td>6 cities, all 15 advances worth 1 VP, 56 VP in advances</td></tr>
+</tbody></table>
+<p>The eras are now numbered instead of Stone, Bronze and Iron Age. In Expert, the last era takes all 15 of the 1 VP cards, where The West and The East ask for 17. Scoring is unchanged: 5 VP a step, 1 per city, your advances, and 5 bonus VP if you alone reach the last era.</p>
+</section>
+
+<section id="big">
+<h2>The Silk Road joins the maps for 12–30 players</h2>
+<div class="grid">
+<div><h3>Which maps</h3><p>12–20 players use The East and The Far East. 21–30 add The West. Two new empires fill the gap: Tibet and Zhangzhung.</p></div>
+<div><h3>Blocks</h3><p>Each block draws from its own trade cards, but you trade with everyone. The Far East block uses its own advances. Empires near a border can change block with the player count.</p></div>
+<div><h3>Limits</h3><p>Hand limit 9 with 12–20 players, 10 with 21–30. With 12–14 players you keep at most 2 calamities. With 15 or more it is 3, at most 2 of them tradeable major ones. Agree first whether minor ones count: the rule says no, its example says yes.</p></div>
+<div><h3>Last era bonus</h3><p>If two or three players get there in the same turn, each from a different block, all of them get 5 VP. If any two share a block, nobody does.</p></div>
+<div><h3>Compared within your block</h3><p>Events and cards that look for the fewest cities or advances only compare you with your own block.</p></div>
+<div><h3>Time</h3><p>12–14 hours for Basic, 2–3 more for Expert.</p></div>
+</div>
+</section>
+
+<footer class="tint note"><p>Made from the rulebooks for The Far East – North and South and The Silk Road. It is a summary: where it and the rulebook differ, the rulebook is right. The rulebooks don't list the cost and credits of the advances; those are on the cards, and on the Cards tab in me[tt].</p></footer>
+</body></html>

@@ -176,6 +176,16 @@ try {
   await post('/api/debug/simulate', { expert: 0, player_count: 5, rounds: 4, seed: 3 });
   await pages();
 
+  // The Silk Road's one-line cells, and a Far East card's colour buttons.
+  await post('/api/debug/simulate', { expert: 1, player_count: 30, rounds: 3, seed: 1 });
+  await visit('/');
+  await post('/api/debug/census', { seed: 1 });
+  await post('/api/debug/cities', { seed: 1 });
+  await post('/api/game/cities/clear');
+  const { players: silk } = (await (await fetch(BASE + '/api/state')).json()) as { players: Array<{ id: number; civ_slug: string }> };
+  await post(`/api/players/${silk.find(p => p.civ_slug === 'tang')!.id}/advances`, { add: ['paper-money', 'the-four-arts'], remove: [] });
+  await visit('/tang#cards');
+
   await browser.close();
   const unused = [...unmatched!].filter(s => !(s in KNOWN_DYNAMIC)).sort();
   if (unused.length) {

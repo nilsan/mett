@@ -168,7 +168,7 @@ describe('advanceFlags', () => {
 
 describe('ADVANCES catalogue', () => {
   it('ids are unique slugs', () => {
-    expect(ADVANCE_BY_ID.size).toBe(ADVANCES.length);
+    expect(new Set(ADVANCES.map(a => a.id)).size).toBe(ADVANCES.length);
     for (const a of ADVANCES) expect(a.id).toMatch(/^[a-z][a-z0-9-]*$/);
   });
 

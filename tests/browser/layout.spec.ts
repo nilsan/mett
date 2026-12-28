@@ -125,6 +125,43 @@ test.describe('main display layout', () => {
     }
   }
 
+  // The Silk Road: 19-30 empires shrink the rows instead; from 23 the player
+  // name follows the empire on one line and may be cut, the empire never.
+  for (const players of [20, 22, 23, 30]) {
+    for (const vp of [{ width: 1920, height: 1080 }, { width: 3072, height: 1600 }, { width: 3840, height: 2160 }]) {
+      test(`${players} players at ${vp.width}×${vp.height}: all empires fit, rows line up`, async ({ page, request }) => {
+        expect((await request.post('/api/debug/simulate', { data: { expert: 1, player_count: players, rounds: 6, scenario: 'silkroad', seed: 1 } })).ok()).toBe(true);
+        await fillTradeChips(request, 1);
+        await page.setViewportSize(vp);
+        await page.goto('/');
+        await expect(page.locator('.census-table tbody tr')).toHaveCount(players);
+        await page.evaluate(() => document.fonts.ready);
+
+        const r = await page.evaluate(() => {
+          const grid = document.querySelector('.status-grid')!;
+          const heights = ['.census-table', '.trade-table', '.ast-order-table', '.lb-table', '.status-ast']
+            .map(sel => document.querySelector(`${sel} tbody tr`)!.getBoundingClientRect().height);
+          return {
+            overflow: grid.scrollHeight - grid.clientHeight,
+            clippedPanels: Array.from(document.querySelectorAll('.table-section'))
+              .filter(el => el.getBoundingClientRect().bottom > window.innerHeight + 1).length,
+            uneven: Math.max(...heights) - Math.min(...heights),
+            cutEmpires: Array.from(document.querySelectorAll('.status-grid .empire-civ'))
+              .filter(el => el.getBoundingClientRect().right > el.closest('td')!.getBoundingClientRect().right + 1 || el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0)
+              .map(el => el.textContent?.trim()),
+            cutNumbers: Array.from(document.querySelectorAll('.status-grid td:not(.empire-cell):not(.trade-region)'))
+              .filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.textContent?.trim()),
+          };
+        });
+        expect(r.overflow).toBeLessThanOrEqual(0);
+        expect(r.clippedPanels).toBe(0);
+        expect(r.uneven).toBeLessThan(1);
+        expect(r.cutEmpires).toEqual([]);
+        expect(r.cutNumbers).toEqual([]);
+      });
+    }
+  }
+
   // The leaderboard's width once followed its content: a two-digit tie rank
   // ("=10") widened it, which narrowed the timeline, which wrapped the age
   // legend onto an extra line and pushed the board past the bottom of a 1080p

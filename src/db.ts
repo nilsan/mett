@@ -122,8 +122,8 @@ export function setRankOrder(playerId: number, rankOrder: number): void {
   getDb().query('UPDATE players SET rank_order=? WHERE id=?').run(rankOrder, playerId);
 }
 
-/** Granting takes the bonus from whoever held it, except the other block's
- *  holder where each block can have one. */
+/** Granting takes the bonus from whoever held it, except the other blocks'
+ *  holders where each block can have one. */
 export function setLateIronAgeBonus(playerId: number, grant: boolean): void {
   const db = getDb();
   if (grant) {
@@ -214,10 +214,11 @@ export function getAllPlayerAdvances(): Record<number, HeldAdvance[]> {
   return out;
 }
 
-/** Set the colours of a held card's choice credits (Monument, Written Record).
+/** Set the colours of a held card's choice credits (Monument, Written Record
+ *  and some Far East cards).
  *  The choice is made once and kept all game: it can be made while none is
  *  set, or corrected in the round the card was bought; after that it is
- *  locked. Returns false when the player doesn't hold the card or the choice
+ *  locked. Choices made turn by turn stay open (creditChoiceOpen). Returns false when the player doesn't hold the card or the choice
  *  is locked. Validate `choice` with creditChoiceError first. */
 export function setCreditChoice(playerId: number, advanceId: string, choice: CreditChoice, round: number,
   gm = false): boolean {

@@ -6,6 +6,7 @@ import type { FullState, PlayerRow, CensusRow } from '../db.js';
 import { AST_LEVELS, getAgeBands, civBandClass, isAgeEnd, reqLegendItems } from '../models/ast.js';
 import { playerTotalVp, compareScores, makeScoreEntry, computeTieGroupMeta, sortCensusOrder } from '../models/game.js';
 import { empireCell } from './empire.js';
+import { BLOCKS, BLOCK_LABEL } from '../shared/blocks.js';
 
 export { empireCell };
 
@@ -14,8 +15,10 @@ interface PlayerWithCensus extends PlayerRow {
   city_count: number | null;
 }
 
-function cardChips(cityCount: number, wonder = false): string {
-  const bonusChip = wonder && cityCount < 9;
+/** The trade cards an empire draws: one from each stack up to its cities, plus
+ *  `extra`, Wonder of the World's free card from a higher stack. */
+function cardChips(cityCount: number, extra = false): string {
+  const bonusChip = extra && cityCount < 9;
   if (cityCount === 0 && !bonusChip) return '<span class="trade-no-cards">—</span>';
   const chips = Array.from({ length: cityCount }, (_, i) => `<span class="trade-chip">${i + 1}</span>`);
   if (bonusChip) chips.push(`<span class="trade-chip trade-chip-wonder">X</span>`);
@@ -63,7 +66,7 @@ export function renderMain(state: FullState): string {
     return `<tr>${empireCell(p)}${milCell}${cityCell}${popCell}${movCell}</tr>`;
   }).join('');
 
-  // ── Trade cards (West and East as separate tables) ───────────────────────
+  // ── Trade cards (each block on its own) ───────────────────────
   // Order by trade-card count only while trade cards are actually live (trade
   // phase, all first city counts in). In every other state — census, pre-trade
   // collection, and the post-calamity recount — keep plain empire-number order,
@@ -75,16 +78,15 @@ export function renderMain(state: FullState): string {
       })
     : [...pwc].sort((a, b) => a.civ_number - b.civ_number);
 
-  const westTrade = tradeSorted.filter(p => p.region === 'west');
-  const eastTrade = tradeSorted.filter(p => p.region === 'east');
-
-  // One 18-row table (West block, then East) so every trade row lines up with
-  // the other status tables. With both regions present, each block gets a
-  // vertical side label (rowspan) instead of a heading row, and the East block
+  // One table, block after block, so every trade row lines up with the other
+  // status tables. With several blocks present, each gets a vertical side
+  // label (rowspan) instead of a heading row, and every block after the first
   // starts with a divider drawn in the row gap — neither adds height.
-  const bothRegions = westTrade.length > 0 && eastTrade.length > 0;
+  const tradeBlocks = BLOCKS.map(region => ({ region, list: tradeSorted.filter(p => p.region === region) }))
+    .filter(b => b.list.length > 0);
+  const manyBlocks = tradeBlocks.length > 1;
 
-  function tradeRegionRows(list: PlayerWithCensus[], region: 'West' | 'East'): string {
+  function tradeRegionRows(list: PlayerWithCensus[], label: string, first: boolean): string {
     return list.map((p, i) => {
       let cardCell: string;
       if (citiesPhase) {
@@ -97,17 +99,17 @@ export function renderMain(state: FullState): string {
           : `<td class="trade-card-col not-submitted">?</td>`;
       } else {
         cardCell = p.city_count != null
-          ? `<td class="trade-card-col">${cardChips(p.city_count, p.wonder === 1)}</td>`
+          ? `<td class="trade-card-col">${cardChips(p.city_count, p.wonder === 1 && p.region !== 'fareast')}</td>`
           : `<td class="trade-card-col not-submitted">?</td>`;
       }
       // Trade-card count groupings only make sense while trade cards are live.
       const groupStart = !citiesPhase && allCitiesSubmitted && i > 0 && list[i - 1]!.city_count !== p.city_count;
-      const regionStart = bothRegions && region === 'East' && i === 0;
+      const regionStart = manyBlocks && !first && i === 0;
       const cls = regionStart ? 'trade-region-start' : groupStart ? 'trade-group-start' : '';
-      const label = bothRegions && i === 0
-        ? `<td class="trade-region" rowspan="${list.length}"><span>${region}</span></td>`
+      const side = manyBlocks && i === 0
+        ? `<td class="trade-region" rowspan="${list.length}"><span>${label}</span></td>`
         : '';
-      return `<tr${cls ? ` class="${cls}"` : ''}>${label}${empireCell(p)}${cardCell}</tr>`;
+      return `<tr${cls ? ` class="${cls}"` : ''}>${side}${empireCell(p)}${cardCell}</tr>`;
     }).join('');
   }
 
@@ -166,7 +168,7 @@ export function renderMain(state: FullState): string {
     </th>`
   ).join('');
 
-  const reqLegend = reqLegendItems(expert);
+  const reqLegend = reqLegendItems(expert, players.map(p => p.region));
 
   const defaultAgeEnds = new Set([20, 35, 50, 65, 70, expert ? 80 : 75]);
   const levelHeaders = boardLevels.map(l =>
@@ -256,7 +258,7 @@ export function renderMain(state: FullState): string {
   </div>
 </div>
 
-<div class="status-grid" id="main-tables" style="--players:${Math.max(players.length, 1)}">
+<div class="status-grid${players.length > 22 ? ' board-dense' : ''}" id="main-tables" style="--players:${Math.max(players.length, 1)}">
   <section class="table-section">
     <h3>Census — Round ${game.current_round}</h3>
     <table class="mett-table census-table">
@@ -274,10 +276,10 @@ export function renderMain(state: FullState): string {
 
   <section class="table-section">
     <h3>Trade Cards</h3>
-    ${pwc.length > 0 ? `<table class="mett-table trade-table${bothRegions ? ' trade-two-regions' : ''}">
-      <colgroup>${bothRegions ? '<col class="trade-region-col">' : ''}<col class="trade-empire-col"><col class="trade-chip-col"></colgroup>
-      <thead><tr>${bothRegions ? '<th class="trade-region"></th>' : ''}<th>Empire</th><th class="trade-card-col">Cards</th></tr></thead>
-      <tbody>${tradeRegionRows(westTrade, 'West')}${tradeRegionRows(eastTrade, 'East')}</tbody>
+    ${pwc.length > 0 ? `<table class="mett-table trade-table${manyBlocks ? ' trade-two-regions' : ''}">
+      <colgroup>${manyBlocks ? '<col class="trade-region-col">' : ''}<col class="trade-empire-col"><col class="trade-chip-col"></colgroup>
+      <thead><tr>${manyBlocks ? '<th class="trade-region"></th>' : ''}<th>Empire</th><th class="trade-card-col">Cards</th></tr></thead>
+      <tbody>${tradeBlocks.map((b, i) => tradeRegionRows(b.list, BLOCK_LABEL[b.region], i === 0)).join('')}</tbody>
     </table>` : ''}
     ${allCitiesSubmitted ? '' : `<p class="table-hint">${pwc.filter(p => p.city_count != null).length} / ${players.length} submitted</p>`}
   </section>

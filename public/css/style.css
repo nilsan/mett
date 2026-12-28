@@ -588,6 +588,7 @@ main.container-fluid:has(.status-grid) { padding-block: 0.25rem; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.status-grid .empire-civ-long { font-size: 0.86em; }
 /* Line 2: the player's display name — dimmer and smaller, present in every
    status table so the name is visible in-cell without a dedicated column. */
 .empire-player-name {
@@ -658,8 +659,8 @@ main.container-fluid:has(.status-grid) { padding-block: 0.25rem; }
   pointer-events: none;
 }
 
-/* West/East in one trade table: a narrow vertical label per region (rowspan)
-   and a divider in the row gap where East starts — no heading row, so the
+/* The blocks in one trade table: a narrow vertical label per region (rowspan)
+   and a divider in the row gap where the next block starts — no heading row, so the
    trade rows stay aligned with every other status table. */
 .trade-table { --trade-region-w: 1.3rem; }
 .trade-table:not(.trade-two-regions) { --trade-region-w: 0rem; }
@@ -1475,6 +1476,22 @@ main.container-fluid:has(.status-grid) { padding-block: 0.25rem; }
   border-radius: var(--radius-row);
 }
 .adv-choice-intro { margin: 0 0 0.2rem; font-size: 0.85rem; }
+/* Far East cards: one button per colour instead of the steppers. */
+.adv-choice-colours { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.adv-choice-colour {
+  flex: 1 1 4.6rem;
+  min-height: 2.6rem;
+  margin: 0;
+  padding: 0.3rem;
+  border: 0.125rem solid var(--grp);
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--grp);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.adv-choice-colour:disabled { opacity: 0.35; cursor: not-allowed; }
 .adv-choice-row { display: grid; grid-template-columns: 1fr 2.6rem 2.6rem 2.6rem; gap: 0.3rem; align-items: center; }
 .adv-choice-row .adv-btn { width: 2.6rem; height: 2.6rem; font-size: 1.2rem; }
 .adv-choice-group { color: var(--grp); font-weight: 700; font-size: 0.9rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -2164,6 +2181,7 @@ body:has(.civ-page) { overflow-x: clip; }
   gap: 0.5rem;
   cursor: pointer;
 }
+.mode-toggle-row label[hidden] { display: none; }
 
 .player-count-row {
   display: flex;
@@ -2780,7 +2798,12 @@ body:has(.civ-page) { overflow-x: clip; }
    less: civ names (which have spare width in their box) up to 1.3×, numbers
    up to 1.15× (three-digit totals must still fit their column), player names
    not at all (the longest already fills the box). Trade chips follow the
-   numbers, not the rows, so the trade column barely widens. */
+   numbers, not the rows, so the trade column barely widens.
+
+   The Silk Road's 19-30 empires go the other way: rows shrink so that all of
+   them, with the fixed gaps between them (about 0.09 of a row each), take the
+   height of 18. Text shrinks less than the rows, and from 23 empires the two
+   names share one line (.board-dense). */
 @media (min-width: 80em) {
   .status-grid {
     --board-row-base: clamp(1.1rem, 3.65vh, 4.2rem);
@@ -2791,8 +2814,9 @@ body:has(.civ-page) { overflow-x: clip; }
 
     --text-scale-max: 1.2;
     --num-scale-max: 1.15;
-    --row-scale: clamp(1, calc(18 / var(--players, 18)), 3);
-    --text-scale: clamp(1, calc(1 + (var(--row-scale) - 1) * 0.3), var(--text-scale-max));
+    --row-share: calc(18 / var(--players, 18));
+    --row-scale: min(var(--row-share), calc(var(--row-share) * 1.09 - 0.09), 3);
+    --text-scale: min(calc(1 + (var(--row-scale) - 1) * 0.3), calc(1 + (var(--row-scale) - 1) * 0.7), var(--text-scale-max));
     --num-scale: min(var(--text-scale), var(--num-scale-max));
     --board-row: calc(var(--board-row-base) * var(--row-scale));
     --board-name: calc(var(--board-name-base) * var(--text-scale));
@@ -2802,7 +2826,7 @@ body:has(.civ-page) { overflow-x: clip; }
   .status-ast .ab-cell                { height: var(--board-row); }
   .status-grid .mett-table td.empire-cell,
   .status-ast td.empire-cell          { font-size: var(--board-name); }
-  .status-grid .empire-player-name    { font-size: var(--board-sub); }
+  .status-grid .empire-player-name    { font-size: calc(var(--board-sub) * min(1, var(--text-scale))); }
   .status-grid .mett-table th,
   .status-ast thead th                { font-size: var(--board-head); }
   .status-grid td.census-pop,
@@ -2819,7 +2843,7 @@ body:has(.civ-page) { overflow-x: clip; }
      other tables — width-based chip sizes once did on a 4K screen at 125 %.
      The column holds 9 chips + gaps + the cell's 2 × 0.4rem padding. */
   .status-grid {
-    --chip-h: calc(var(--board-row-base) * 0.66 * var(--num-scale));
+    --chip-h: min(calc(var(--board-row-base) * 0.66 * var(--num-scale)), calc(var(--board-row) * 0.72));
     --chip-w: calc(var(--chip-h) * 0.62);
     --chip-gap: max(1px, calc(var(--chip-w) * 0.08));
     --trade-chip-col-w: calc(9 * var(--chip-w) + 8 * var(--chip-gap) + 0.8rem);
@@ -2853,6 +2877,21 @@ body:has(.civ-page) { overflow-x: clip; }
   .status-grid td.rank { padding-left: 0.15rem; padding-right: 0.15rem; }
   .status-grid .lb-table {
     width: calc(var(--col-rank) + var(--empire-box-w) + var(--col-adv-pts) + var(--col-ast-pts) + var(--col-total-vp));
+  }
+
+  .board-dense {
+    --board-name: calc(var(--board-name-base) * 0.8);
+    --board-num: calc(var(--board-num-base) * 0.8);
+  }
+  .board-dense td.empire-cell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .board-dense .empire-civ,
+  .board-dense .empire-player-name { display: inline; }
+  .board-dense .empire-player-name { margin-left: 0.3rem; }
+  /* The token must not make the timeline's rows taller than the others'. */
+  .board-dense .ab-magnet {
+    width: calc(var(--board-row) * 0.8);
+    height: calc(var(--board-row) * 0.8);
+    font-size: calc(var(--board-row) * 0.42);
   }
 
   /* The VP / Round axis under the timeline stays one line per cell — with a

@@ -13,8 +13,9 @@
  */
 
 import * as db from '../db.js';
-import { ADVANCES, type AdvanceCard } from '../shared/advances.js';
-import { SETUP_RECOMMENDATIONS, WEST_SCENARIOS, EAST_SCENARIOS, type SetupRecommendation } from '../civs.js';
+import { advancesFor, type AdvanceCard } from '../shared/advances.js';
+import { SCENARIOS, scenariosFor, type ScenarioId, type SetupRecommendation } from '../civs.js';
+import type { Region } from '../types.js';
 
 let random: () => number = Math.random;
 
@@ -39,13 +40,12 @@ function weightedRandom(min: number, max: number): number {
   return Math.round(min + (random() + random()) / 2 * (max - min));
 }
 
-/** The official setup for a player count: combined for 10+, else West or East. */
+/** The official setup for a player count in this scenario, or in the count's
+ *  default scenario when it has no such setup. */
 export function scenarioFor(playerCount: number, scenario: unknown): SetupRecommendation | undefined {
-  return playerCount >= 10
-    ? SETUP_RECOMMENDATIONS[playerCount]
-    : scenario === 'east'
-      ? EAST_SCENARIOS[playerCount]
-      : WEST_SCENARIOS[playerCount];
+  const ids = scenariosFor(playerCount);
+  const id = ids.includes(scenario as ScenarioId) ? scenario as ScenarioId : ids[0];
+  return id && SCENARIOS[id].setups[playerCount];
 }
 
 /** Random census for every empire, then reveal. */
@@ -150,7 +150,7 @@ export async function simulateGame({ expert, playerCount, rounds, scenario, onSt
             if (r >= 8 && random() < 0.3) tiers.push(1);
           }
         }
-        buyCards(p.id, roundNum, tiers);
+        buyCards(p, roundNum, tiers);
       }
     }
 
@@ -165,14 +165,14 @@ export async function simulateGame({ expert, playerCount, rounds, scenario, onSt
   return roundsPlayed;
 }
 
-/** Buy one random card the player doesn't hold yet per entry in `tiers` (a
+/** Buy one random card of their block the player doesn't hold yet per entry in `tiers` (a
  *  tier with nothing left is skipped). Tier counts, Military, Wonder and the
  *  special ability follow from the cards. */
-function buyCards(playerId: number, round: number, tiers: readonly AdvanceCard['vp'][]): void {
+function buyCards({ id: playerId, region }: { id: number; region: Region }, round: number, tiers: readonly AdvanceCard['vp'][]): void {
   if (!tiers.length) return;
   const held = new Set(db.getPlayerAdvances(playerId).map(h => h.id));
   for (const vp of tiers) {
-    const open = ADVANCES.filter(a => a.vp === vp && !held.has(a.id));
+    const open = advancesFor(region).filter(a => a.vp === vp && !held.has(a.id));
     if (open.length) held.add(open[Math.floor(random() * open.length)]!.id);
   }
   db.setPlayerAdvances(playerId, [...held], round);
@@ -211,6 +211,6 @@ export function fakeAdvances(): void {
       }
     }
 
-    buyCards(p.id, round, tiers);
+    buyCards(p, round, tiers);
   }
 }

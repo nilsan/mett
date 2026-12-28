@@ -1,6 +1,6 @@
 # me[tt] — Mega Empires Turn Tracker
 
-**me[tt]** keeps the books for **Mega Empires: The West & The East**, the 3–18 player board game that runs over a long weekend. One shared screen shows the whole table (census and move order, trade cards, A.S.T. progress, the leaderboard), and every player updates their own empire from their phone. It is made out of love for the game, free and always will be, so the people around the table can spend their time on Mega Empires, not on the bookkeeping.
+**me[tt]** keeps the books for **Mega Empires: The West & The East**, the 3–18 player board game that runs over a long weekend, and its expansions **The Far East** and **The Silk Road** (up to 30 players, in beta). One shared screen shows the whole table (census and move order, trade cards, A.S.T. progress, the leaderboard), and every player updates their own empire from their phone. It is made out of love for the game, free and always will be, so the people around the table can spend their time on Mega Empires, not on the bookkeeping.
 
 If me[tt] has saved your table some time, you can [buy me a coffee on Ko-fi](https://ko-fi.com/nilsan). It is never expected, and always appreciated. me[tt] stands on the shoulders of a great game, good friends and a lot of open source; [STANDING_ON_SHOULDERS.md](STANDING_ON_SHOULDERS.md) thanks them.
 
@@ -13,7 +13,7 @@ If me[tt] has saved your table some time, you can [buy me a coffee on Ko-fi](htt
 ## What it does
 
 - **Census and move order.** Each player enters their population on their phone. The board shows who is still missing and reveals everything at once when the last census is in, sorted into move order (Military holders last).
-- **Trade cards.** Players enter their city count; the board shows each empire's trade-card draw, West and East side by side.
+- **Trade cards.** Players enter their city count; the board shows each empire's trade-card draw, block by block.
 - **A.S.T.** At the end of the round me[tt] moves every empire on the Archaeological Succession Table by the official requirements for Basic or Expert, including slow-start empires, the Wonder (+1 city), and Expert regression with no cities. Each player's page shows exactly what they still need for the next step.
 - **Advance cards.** Players buy their cards on their own page, with prices after credits; victory points, Military, Wonder and special abilities follow from the cards.
 - **Calamities.** Cities are counted again after calamities; the game master can knock an empire back a step, and the board marks it.

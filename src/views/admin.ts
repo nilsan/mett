@@ -7,6 +7,7 @@ import type { CivRefRow, RoundSummary, RoundSummaryPlayer } from '../db.js';
 import { playerTotalVp, compareScores, makeScoreEntry, computeTieGroupMeta } from '../models/game.js';
 import { empireCell } from './empire.js';
 import { SUPPORT_LINE } from './layout.js';
+import { SCENARIOS } from '../civs.js';
 import pkg from '../../package.json' with { type: 'json' };
 const V = `?v=${pkg.version}`;
 import { LIA_THRESHOLD, AST_LEVELS } from '../models/ast.js';
@@ -167,7 +168,7 @@ function renderSetup(allCivs: CivRefRow[], query = '', defaultPassword = false, 
     <div class="player-count-row">
       <label for="player-count">Number of players:</label>
       <select id="player-count" class="player-count-select">
-        ${Array.from({length: 16}, (_, i) => i + 3).map(n =>
+        ${Array.from({length: 28}, (_, i) => i + 3).map(n =>
           `<option value="${n}" ${n === 18 ? 'selected' : ''}>${n}</option>`
         ).join('')}
       </select>
@@ -175,14 +176,10 @@ function renderSetup(allCivs: CivRefRow[], query = '', defaultPassword = false, 
     <div class="scenario-toggle-row" id="scenario-toggle-row" style="display:none">
       <span class="scenario-toggle-label">Scenario:</span>
       <div class="mode-toggle-row">
-        <label>
-          <input type="radio" name="scenario" value="west" checked>
-          <strong>West</strong>
-        </label>
-        <label>
-          <input type="radio" name="scenario" value="east">
-          <strong>East</strong>
-        </label>
+        ${Object.entries(SCENARIOS).map(([id, s]) => `<label>
+          <input type="radio" name="scenario" value="${id}">
+          <strong>${s.label}</strong>
+        </label>`).join('\n        ')}
       </div>
     </div>
     <span class="setup-hint" id="setup-hint"></span>

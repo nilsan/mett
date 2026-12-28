@@ -27,7 +27,7 @@ mett/
 ├── src/
 │   ├── index.ts            Server entry: Hono app, static files, /healthz, WebSocket upgrade
 │   ├── db.ts               Data access for players, census, civs; getFullState()
-│   ├── civs.ts             CIVS (the 18 empires), scenario tables, per-empire A.S.T. rows
+│   ├── civs.ts             CIVS (the 30 empires), scenario tables, per-empire A.S.T. rows
 │   ├── types.ts            Shared types (PlayerRow, FullState, …)
 │   ├── version.ts          Version string for the header (package.json + BUILD_SHA)
 │   ├── ws.ts               WebSocket clients and broadcasts
@@ -76,7 +76,7 @@ Each me[tt] instance runs one game, stored in one SQLite file (`DATABASE_PATH`).
 
 | Table | Holds |
 |---|---|
-| `civs` | The 18 empires, refreshed from `CIVS` at every boot |
+| `civs` | The 30 empires, refreshed from `CIVS` at every boot |
 | `game` | One row: mode, round, phase flags, the admin password hash |
 | `players` | The empires in this game: player name, A.S.T. square, tie-break rank, LIA bonus, and the card counts, Military, Wonder and special ability that follow from `player_advances` |
 | `player_advances` | The advance cards each empire holds, the round each was bought, and the Monument / Written Record colour split |
@@ -119,7 +119,7 @@ Input is checked at the boundary: bad JSON is `400`, an unknown player `404`, an
 
 ```
 GET  /api/state                         Full game state
-GET  /api/civs                          The 18 empires
+GET  /api/civs                          The 30 empires
 GET  /api/setup-recommendations         Official scenarios by player count
 GET  /healthz                           "ok" when the server and database respond
 
@@ -203,9 +203,10 @@ Each test gets an in-memory database built by the real `initDb()` (`tests/_helpe
 |---|---|
 | `ast.test.ts` | Every A.S.T. requirement in both modes, per-empire rows, Wonder, regression |
 | `game.test.ts` | Round advance, LIA bonus, final round, scoring, tie-breaks, move order, census pruning |
-| `simulate.test.ts` | Whole games over the HTTP API (Expert and Basic; West, East and combined; 5–18 empires), with every rule checked after every round, an undo and replay, and scripted Late Iron Age endings |
+| `simulate.test.ts` | Whole games over the HTTP API (Expert and Basic; every kind of scenario; 3–30 empires), with every rule checked after every round, an undo and replay, and scripted Late Iron Age endings |
 | `api.test.ts` | Which endpoints need admin, input validation, tie resolution, no secrets in the state, escaped names on every page |
 | `auth.test.ts` | Login, sessions, throttling, password change |
+| `far-east.test.ts` | The Far East and The Silk Road: empires, setups, cards, credits to pick, calamities, bonus with three blocks |
 | `password.test.ts` | Hashing |
 | `ws.test.ts` | What each kind of client receives |
 | `backup.test.ts` | Backups, pruning, restore, undo |

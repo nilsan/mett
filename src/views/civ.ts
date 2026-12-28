@@ -3,10 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import type { FullState, PlayerRow, CensusRow } from '../db.js';
-import { getCivAstProfile } from '../civs.js';
+import { civLabel, getCivAstProfile } from '../civs.js';
+import { BLOCK_LABEL } from '../shared/blocks.js';
 import { escapeHtml } from '../shared/html.js';
 import { SUPPORT_LINE } from './layout.js';
-import { startingCredits } from '../shared/advances.js';
+import { cheapCardCount, startingCredits } from '../shared/advances.js';
 import { CARD_SORTS, renderCardList, renderCardOverview, renderSortButton } from '../shared/advance-picker.js';
 import { renderCivSummary } from '../shared/civ-summary.js';
 import { renderCalamityReference } from '../shared/calamity-panel.js';
@@ -76,7 +77,7 @@ function buildRequirementRows(
       : '';
     rows.push({
       status: haveAdv >= advReq.advCount ? 'ok' : 'fail',
-      label: `${advReq.advCount === 17 ? 'all 17' : advReq.advCount} advances${tierLabel}`,
+      label: `${advReq.advTier === 'cheap' && advReq.advCount === cheapCardCount(player.region) ? `all ${advReq.advCount}` : advReq.advCount} advances${tierLabel}`,
       have: `you have ${haveAdv}`,
     });
   }
@@ -100,7 +101,7 @@ function buildRequirementRows(
   return rows;
 }
 
-function astBar(currentLevel: number, expert: boolean, civNumber: number, playerCount: number): string {
+function astBar({ ast_level: currentLevel, civ_number: civNumber, player_count: playerCount, region }: PlayerRow, expert: boolean): string {
   // Basic mode stops at 75 — level 80 is unreachable and not shown
   const levels = boardLevels(expert);
   const N = levels.length;
@@ -118,7 +119,7 @@ function astBar(currentLevel: number, expert: boolean, civNumber: number, player
     const active = l === currentLevel;
     const past = l < currentLevel;
     const cls = active ? 'ast-node active' : past ? 'ast-node past' : 'ast-node future';
-    return `<div class="${cls}" title="${astNodeTitle(l, expert)}">${l === 0 ? 'S' : l}</div>`;
+    return `<div class="${cls}" title="${astNodeTitle(l, expert, region)}">${l === 0 ? 'S' : l}</div>`;
   }).join('');
 
   return `<div class="ast-bar-wrap">
@@ -155,7 +156,7 @@ export function renderCivFragment(
     ? getAdvanceRequirement(player, expert)
     : null;
 
-  const regionLabel = player.region === 'west' ? 'West block' : 'East block';
+  const regionLabel = `${BLOCK_LABEL[player.region]} block`;
 
   // Leaderboard position — same algorithm as status page. City VP and the
   // advance-card tiebreakers are excluded during active play (final=false).
@@ -200,7 +201,7 @@ export function renderCivFragment(
   <div class="civ-hero">
     <div class="civ-hero-content">
       <span class="civ-region-tag">${regionLabel}</span>
-      <h2><span class="civ-num">${player.civ_number}</span>${player.civ_name} <span class="civ-player-name">${escapeHtml(player.name)}</span></h2>
+      <h2><span class="civ-num">${civLabel(player.civ_number)}</span>${player.civ_name} <span class="civ-player-name">${escapeHtml(player.name)}</span></h2>
     </div>
   </div>
 
@@ -273,9 +274,9 @@ export function renderCivFragment(
     <div class="adv-sort" role="toolbar" aria-label="Sort cards">
       ${CARD_SORTS.map(s => renderSortButton(s, 'group', 'asc')).join('')}
     </div>
-    <div class="adv-overview" id="adv-overview">${renderCardOverview(state.advances[player.id] ?? [], game.current_round, !game.active ? undefined : { level: player.ast_level, civNumber: player.civ_number, expert, playerCount: player.player_count }, startingCredits(player.player_count))}</div>
+    <div class="adv-overview" id="adv-overview">${renderCardOverview(state.advances[player.id] ?? [], game.current_round, !game.active ? undefined : { level: player.ast_level, civNumber: player.civ_number, expert, playerCount: player.player_count, region: player.region }, startingCredits(player.player_count))}</div>
     <section class="civ-section adv-picker" id="adv-picker">
-      ${renderCardList(state.advances[player.id] ?? [], game.current_round, { canBuy: game.cities_phase === 1, confirmed: player.cards_confirmed, over: !game.active, startCredits: startingCredits(player.player_count) })}
+      ${renderCardList(state.advances[player.id] ?? [], game.current_round, { canBuy: game.cities_phase === 1, confirmed: player.cards_confirmed, over: !game.active, startCredits: startingCredits(player.player_count), region: player.region })}
     </section>
     ${SUPPORT_LINE}
   </div><!-- #tab-cards -->
@@ -327,7 +328,7 @@ export function renderCivFragment(
         if (finalRank === 3) return '<p class="ast-complete">🥉 Bronze!</p>';
         return nextLevel === null ? '<p class="ast-complete">Maximum A.S.T. position reached!</p>' : '';
       })()}
-      ${astBar(player.ast_level, expert, player.civ_number, player.player_count)}
+      ${astBar(player, expert)}
       <ul class="ab-legend ast-req-legend">${renderAgeRequirementsList(player, census?.city_count ?? prevCensus?.city_count ?? null, expert)}</ul>
     </section>
   </div><!-- #tab-ast -->
@@ -335,7 +336,7 @@ export function renderCivFragment(
   <div class="civ-panel" id="tab-calamities" role="tabpanel" aria-labelledby="tab-btn-calamities" hidden>
     <section class="civ-section cal-panel">
       <h3>All calamities</h3>
-      <div id="cal-ref">${renderCalamityReference((state.advances[player.id] ?? []).map(h => h.id), state.players.length)}</div>
+      <div id="cal-ref">${renderCalamityReference((state.advances[player.id] ?? []).map(h => h.id), state.players.length, undefined, player.region, state.players.map(p => p.region))}</div>
     </section>
     ${SUPPORT_LINE}
   </div><!-- #tab-calamities -->

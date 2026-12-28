@@ -1,6 +1,6 @@
 # me[tt] — The Rules It Implements
 
-Which rules of **Mega Empires: The West & The East** me[tt] keeps track of, how, and what it leaves to the table. Rulebook quotes are from *Mega Empires: The West*. If me[tt] gets a rule wrong, please [open an issue](https://github.com/nilsan/mett/issues/new/choose) with the rulebook quote.
+Which rules of **Mega Empires: The West & The East**, **The Far East** and **The Silk Road** me[tt] keeps track of, how, and what it leaves to the table. Rulebook quotes are from *Mega Empires: The West*. If me[tt] gets a rule wrong, please [open an issue](https://github.com/nilsan/mett/issues/new/choose) with the rulebook quote.
 
 See [README.md](README.md) for how to use me[tt] and [DEV.md](DEV.md) for the code.
 
@@ -8,9 +8,9 @@ See [README.md](README.md) for how to use me[tt] and [DEV.md](DEV.md) for the co
 
 ## Setup
 
-**Empires by player count.** The admin page offers the official scenario table for 3–18 players (West, East or both boxes combined). **Apply recommended civs** fills in that set; the game master can change any empire before starting.
+**Empires by player count.** The admin page offers the official scenarios for each number of players: West or East (3–9), both combined (10–18), the Far East North or South (3–5) or whole (6–11), and The Silk Road (12–30). **Apply recommended civs** fills in that set; the game master can change any empire before starting.
 
-**West and East.** Each empire plays in the West or the East. Empires near the middle of the combined map can be either, depending on the scenario; the setup sets it.
+**Blocks.** Each empire plays in the West, the East or the Far East. Some empires near a border can be in either block, depending on the scenario; the setup sets it. The block decides which cards a player buys from and which calamities they read about. An empire number with a dot ("5.") ranks right after the same number without one.
 
 **Basic or Expert.** Chosen at setup. It decides the A.S.T. requirements, regression and how the game ends (below).
 
@@ -27,7 +27,7 @@ The rulebook's turn has more phases than me[tt] needs. me[tt] follows the ones t
    - Remaining ties go by empire number, lowest first.
 
    Players can mark "units moved", so neighbours on the board can see who is done.
-3. **Cities and trade cards.** Each player enters their city count (possible once the census is revealed). The board shows each empire's trade-card draw: one stack per city, plus one extra card for the holder of the **Wonder of the World**.
+3. **Cities and trade cards.** Each player enters their city count (possible once the census is revealed). The board shows each empire's trade-card draw: one stack per city, plus one extra card for the holder of the **Wonder of the World**. (The Pinnacle Temple of the Far East counts as a city too, but gives no extra card.)
 4. **Trading done.** The game master clicks **Trading done → recount**. The city counts are cleared for the recount.
 5. **Calamities** are resolved at the table. Then each player enters their city count again; this count is the one the A.S.T. uses. If a calamity knocks an empire back on the A.S.T., the game master clicks **Regress** for it, and the board marks it in red for the rest of the round.
 6. **Advance.** The game master clicks **Advance**: every A.S.T. marker moves (next section), the Late Iron Age bonus and the end of the game are checked, and the next round starts. A backup is taken first, so an advance can be undone.
@@ -49,7 +49,7 @@ When the game master advances the round, each empire's marker moves **one square
 | Middle Bronze Age | 3 cities and 3 advances | 3 cities and 5 VP in advances |
 | Late Bronze Age | 3 cities and 3 advances costing 100 or more | 4 cities and 12 advances |
 | Early Iron Age | 4 cities and 2 advances costing 200 or more | 5 cities, 10 advances costing under 100, and 38 VP in advances |
-| Late Iron Age | 5 cities and 3 advances costing 200 or more | 6 cities, 17 advances costing under 100, and 56 VP in advances |
+| Late Iron Age | 5 cities and 3 advances costing 200 or more | 6 cities, 17 advances costing under 100 (15 in the Far East, which has no more), and 56 VP in advances |
 
 ### Advance cards
 
@@ -71,15 +71,19 @@ Prices are shown after credits. Besides the credits from cards bought in earlier
 | 4, 6 or 12 | 5 of each colour |
 | Any other number | None |
 
+### Credits to pick on Far East cards
+
+Movable Type Printing, Paper Money (10) and Literature (5) give credits in one colour, chosen when buying. The Four Arts hands in 10 of one colour for 10 in each of the four others, so it can't be bought without 10 in some colour. Mechanical Clock gives 10 in one colour every round, and Esoteric Doctrine lets the player swap 10 for another colour every round, both from the round after the purchase. Primal Philosophy's free card is not taken off the price.
+
 ### Empires with a different A.S.T. row
 
 Some empires have a longer Stone Age or Early Bronze Age, as printed on the A.S.T. me[tt] knows each empire's row:
 
 | Mode | Empires | Difference |
 |---|---|---|
-| Expert | Minoa, Saba, Kushan, Iberia | Five Stone Age squares (to 25), so a shorter Early Bronze Age |
-| Basic | Minoa, Saba | Five Stone Age squares, and the Early Bronze Age runs to 40 |
-| Basic | Celt, Carthage, Iberia, Parthia | The Early Bronze Age runs to 40 |
+| Expert | Minoa, Saba, Kushan, Iberia, Mongol, Majapahit, Heian, Sulawesi | Five Stone Age squares (to 25), so a shorter Early Bronze Age |
+| Basic | Minoa, Saba, Majapahit, Sulawesi | Five Stone Age squares, and the Early Bronze Age runs to 40 |
+| Basic | Celt, Carthage, Iberia, Parthia, Mongol | The Early Bronze Age runs to 40 |
 
 THE EAST with 3 or 4 players has its own A.S.T.: there Parthia (Basic) and Kushan (Expert) have the normal row.
 
@@ -107,7 +111,7 @@ The game master can set any empire's A.S.T. square by hand on the admin page, an
 
 **Expert:** "After one or more players have first entered the Late Iron Age, 1 additional game turn is played. After this turn the game ends." me[tt] announces the final round on the board and the admin page, and ends the game after it. If a calamity regression during the final round takes every empire back out of the Late Iron Age, the final round is called off and the game goes on.
 
-**Late Iron Age bonus:** "At Victory Determination, if a single player has moved their A.S.T.-marker into the first of the two Late Iron Age era columns, this player receives the A.S.T. Bonus of 5 Victory Points, regardless of what happens in the final game turn." me[tt] gives the 5 VP to an empire that enters the Late Iron Age first and alone. If two or more arrive in the same round, nobody gets it, and nobody who arrives later can. With 12–18 players there is one exception: "If exactly 2 players, from different blocks, achieve this simultaneously, they both get the A.S.T. Bonus of 5 Victory Points." The round summary on the admin page says which happened, and the game master can grant or remove the bonus by hand.
+**Late Iron Age bonus:** "At Victory Determination, if a single player has moved their A.S.T.-marker into the first of the two Late Iron Age era columns, this player receives the A.S.T. Bonus of 5 Victory Points, regardless of what happens in the final game turn." me[tt] gives the 5 VP to an empire that enters the Late Iron Age first and alone. If two or more arrive in the same round, nobody gets it, and nobody who arrives later can. With 12 or more players there is one exception: "If exactly 2 players, from different blocks, achieve this simultaneously, they both get the A.S.T. Bonus of 5 Victory Points." With 21 or more, three from three different blocks also all get it. The round summary on the admin page says which happened, and the game master can grant or remove the bonus by hand.
 
 ---
 

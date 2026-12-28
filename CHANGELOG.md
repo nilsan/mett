@@ -2,6 +2,21 @@
 
 All notable changes to me[tt]. Versions follow [semantic versioning](DEV.md#versioning): **major** = upgrading needs manual work or breaks bookmarks/config; **minor** = new features, visible changes, database migrations; **patch** = fixes. Docker images are tagged with each version (`1.5.0`, `1.5`, `1`).
 
+## 2.1.0-beta.1 — 2026-12-28
+
+First test version of **The Far East** and **The Silk Road**. No database migration: a 2.0 game opens as before.
+
+### Added
+- **The Far East block:** 12 new empires (Zhangzhung plays in the East) with their A.S.T. rows, and the official setups for the Far East alone (3–11 players) and The Silk Road (12–30).
+- **The 45 Far East advances** with prices, credits, text and calamity effects. Players see and buy the cards of their own block. In the Expert Late Iron Age the Far East needs 15 cards under 100, not 17.
+- **Credits to pick** on Far East cards: Literature, Movable Type Printing, Paper Money and The Four Arts when buying; Mechanical Clock and Esoteric Doctrine once per round.
+- **The Far East calamities.** With several blocks at the table, the tab also lists the calamities that can be traded over from the other card set.
+- The status board fits up to 30 empires; from 23, empire and player name share a line.
+- With 21 or more players, two or three simultaneous first arrivals in the Late Iron Age from different blocks all get the bonus.
+
+### Not covered yet
+- Primal Philosophy's free card is not taken off the price; correct for it at the table.
+
 ## 2.0.1 — 2026-12-28
 
 ### Fixed

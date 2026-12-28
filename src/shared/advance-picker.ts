@@ -8,12 +8,15 @@
 // both share these functions.
 
 import { escapeHtml } from './html.js';
+import type { Region } from '../types.js';
 import {
-  ADVANCES, ADVANCE_BY_ID, ADVANCE_GROUPS, SPECIAL_ABILITY_IDS, advanceLocked, advanceTotals, colourCredits, creditChoiceOpen, priceList, purchaseCost,
+  ADVANCE_BY_ID, ADVANCE_GROUPS, advanceLocked, advanceTotals, advancesFor, colourCredits, creditChoiceOpen, hasSpecialAbility,
+  isPerRoundChoice, nothingToGiveUp, perRoundCreditsLeft, priceList, purchaseCost,
   type AdvanceCard, type AdvanceGroup, type CreditChoice, type HeldAdvance,
 } from './advances.js';
 import { ADVANCE_TEXT } from './advance-text.js';
-import { CARD_CALAMITIES } from './calamities.js';
+import { FAR_EAST_TEXT } from './far-east-text.js';
+import { cardCalamities } from './calamities.js';
 import { AST_LEVELS, advancesOfTier, civAgeOfLevel, getAdvanceRequirement, requirementParts, type AgeReqPart } from './ast-pure.js';
 
 export const GROUP_LABEL: Readonly<Record<AdvanceGroup, string>> = {
@@ -38,6 +41,26 @@ function renderChooser(card: AdvanceCard, values: CreditChoice): string {
     + `</div>`;
 }
 
+/** The colour buttons under a card whose credits are picked one colour at a
+ *  time: ChoiceKind says what a tap does (pickColour in advances.ts). */
+function renderColourButtons(card: AdvanceCard, h: HeldAdvance, draft: CreditChoice | undefined, round: number, have: Record<AdvanceGroup, number>): string {
+  const n = card.choiceCredits!;
+  const name = `<strong>${escapeHtml(card.name)}</strong>`;
+  const giving = card.choiceKind === 'give-up' || (card.choiceKind === 'swap-each-round' && !draft);
+  const from = draft && ADVANCE_GROUPS.find(g => (draft[g] ?? 0) < (h.choice?.[g] ?? 0));
+  const intro = card.choiceKind === 'one-colour' ? `${name}: choose the colour of ${n} extra credits. You keep them all game.`
+    : card.choiceKind === 'give-up' ? `${name}: hand in ${n} credits of one colour to get ${n} in each of the four others. Which colour do you hand in?`
+    : card.choiceKind === 'each-round' ? `${name}: choose the colour of ${n} credits (${perRoundCreditsLeft(card, h, round) / n} to take).`
+    : giving ? `${name}: you may swap ${n} credits this round. Which colour do you give?`
+    : `${name}: ${n} ${GROUP_LABEL[from!]} for ${n} in which colour?`;
+  const buttons = ADVANCE_GROUPS.map(g => `<button type="button" class="adv-choice-colour adv-${g}" data-choice-colour="${g}"`
+    + `${(giving && have[g] < n) || g === from ? ' disabled' : ''}>${GROUP_LABEL[g]}</button>`).join('');
+  return `<div class="adv-choice" data-choice-for="${card.id}"><p class="adv-choice-intro">${intro}</p>`
+    + `<div class="adv-choice-colours">${buttons}</div>`
+    + (from ? `<button type="button" class="adv-choice-change" data-choice-cancel="${card.id}">Cancel</button>` : '')
+    + `</div>`;
+}
+
 export interface PickerOptions {
   /** Phase 12 (after calamities): new cards may be bought. */
   canBuy?: boolean;
@@ -55,6 +78,8 @@ export interface PickerOptions {
   over?: boolean;
   /** Credits the player started with in every colour (startingCredits). */
   startCredits?: number;
+  /** The player's block, which decides the cards on offer. */
+  region?: Region;
 }
 
 /** The orders a player can pick on the Cards tab. A–Z, Cost and VP turn
@@ -86,7 +111,7 @@ export function renderSortButton(sort: CardSort, active: CardSort, dir: SortDir)
 }
 
 /** A colour's cards as the box shows them: cheapest first by printed cost. */
-const groupCards = (g: AdvanceGroup): AdvanceCard[] => ADVANCES
+const groupCards = (all: readonly AdvanceCard[], g: AdvanceGroup): AdvanceCard[] => all
   .filter(c => c.groups[0] === g)
   .sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
 
@@ -96,15 +121,15 @@ const priceHtml = (c: AdvanceCard, price: number) => price < c.cost
 /** The cards in sections: one per colour, or a single unheaded list by name,
  *  price after credits, VP, or VP per price after credits (a free card is the
  *  best value) in the chosen direction. Ties go cheapest first, then by name. */
-function sections(sort: CardSort, dir: SortDir, price: ReadonlyMap<string, number>): { group?: AdvanceGroup; cards: AdvanceCard[] }[] {
-  if (sort === 'group') return ADVANCE_GROUPS.map(g => ({ group: g, cards: groupCards(g) }));
+function sections(all: readonly AdvanceCard[], sort: CardSort, dir: SortDir, price: ReadonlyMap<string, number>): { group?: AdvanceGroup; cards: AdvanceCard[] }[] {
+  if (sort === 'group') return ADVANCE_GROUPS.map(g => ({ group: g, cards: groupCards(all, g) }));
   const byName = (a: AdvanceCard, b: AdvanceCard) => a.name.localeCompare(b.name);
   const byPrice = (a: AdvanceCard, b: AdvanceCard) => price.get(a.id)! - price.get(b.id)!;
   // VP per price, compared crosswise so a price of 0 needs no division.
   const byValue = (a: AdvanceCard, b: AdvanceCard) => a.vp * price.get(b.id)! - b.vp * price.get(a.id)!;
   const primary = sort === 'name' ? byName : sort === 'cost' ? byPrice : sort === 'vp' ? (a: AdvanceCard, b: AdvanceCard) => a.vp - b.vp : byValue;
   const sign = (isReversible(sort) ? dir : DEFAULT_DIR[sort]) === 'desc' ? -1 : 1;
-  return [{ cards: [...ADVANCES].sort((a, b) => sign * primary(a, b) || byPrice(a, b) || byName(a, b)) }];
+  return [{ cards: [...all].sort((a, b) => sign * primary(a, b) || byPrice(a, b) || byName(a, b)) }];
 }
 
 const section = (group: AdvanceGroup | undefined, inner: string) => group
@@ -119,12 +144,23 @@ function pickSummary(held: readonly HeldAdvance[], hint: string): string {
     + `<p class="adv-pick-hint">${hint}</p>`;
 }
 
-/** Under a held Monument / Written Record: the colour chooser, which opens by
- *  itself until a choice is saved; after that, while it may still be
+/** Under a held Monument, Written Record or the like: the colour chooser,
+ *  which opens by itself until a choice is saved; after that, while it may still be
  *  corrected, it opens only on "Change colours". */
 function chooserFor(c: AdvanceCard, h: HeldAdvance | undefined, round: number,
-  drafts: ReadonlyMap<string, CreditChoice>, gm: boolean, confirmed = 0): string {
-  if (!h || !c.choiceCredits || !(gm || creditChoiceOpen(h, round, confirmed))) return '';
+  drafts: ReadonlyMap<string, CreditChoice>, gm: boolean, held: readonly HeldAdvance[], startCredits: number, confirmed = 0): string {
+  if (!h || !c.choiceCredits) return '';
+  if (isPerRoundChoice(c)) {
+    // Only the GM can take back a pick from an earlier turn.
+    const reset = gm && Object.values(h.choice ?? {}).some(Boolean)
+      ? `<button type="button" class="adv-choice-change" data-choice-reset="${c.id}">Clear all picks of ${escapeHtml(c.name)}</button>` : '';
+    return (creditChoiceOpen(h, round) ? renderColourButtons(c, h, drafts.get(c.id), round, colourCredits(held, round, startCredits)) : '') + reset;
+  }
+  if (!(gm || creditChoiceOpen(h, round, confirmed))) return '';
+  if (!h.choice && nothingToGiveUp(c, h.round, held, startCredits)) return '';
+  if (c.choiceKind && (!h.choice || drafts.has(c.id))) {
+    return renderColourButtons(c, h, undefined, round, colourCredits(held, h.round, startCredits));
+  }
   if (!h.choice || drafts.has(c.id)) return renderChooser(c, drafts.get(c.id) ?? h.choice ?? {});
   return `<button type="button" class="adv-choice-change" data-choice-change="${c.id}">Change colours</button>`;
 }
@@ -133,10 +169,11 @@ function chooserFor(c: AdvanceCard, h: HeldAdvance | undefined, round: number,
  *  tile, grouped by colour, locked or not and in any phase. Two-colour
  *  cards are listed under their first colour and drawn in both. */
 export function renderAdvancePicker(held: readonly HeldAdvance[], round: number,
-  { drafts = new Map(), confirmed = 0, over = false, startCredits = 0 }: Pick<PickerOptions, 'drafts' | 'confirmed' | 'over' | 'startCredits'> = {}): string {
+  { drafts = new Map(), confirmed = 0, over = false, startCredits = 0, region }: Pick<PickerOptions, 'drafts' | 'confirmed' | 'over' | 'startCredits' | 'region'> = {}): string {
+  const all = advancesFor(region);
   const heldById = new Map(held.map(h => [h.id, h]));
-  const prices = priceList(held, round, startCredits);
-  const groups = sections('group', 'asc', prices).map(({ group, cards }) => {
+  const prices = priceList(held, round, startCredits, all);
+  const groups = sections(all, 'group', 'asc', prices).map(({ group, cards }) => {
     const buttons = cards.map(c => {
       const h = heldById.get(c.id);
       const cls = `adv-pick adv-${c.groups[0]}${dual(c)}${h ? ' adv-held' : ''}`;
@@ -144,7 +181,7 @@ export function renderAdvancePicker(held: readonly HeldAdvance[], round: number,
         + `<span class="adv-pick-name">${escapeHtml(c.name)}</span>`
         + `<span class="adv-pick-meta">${priceHtml(c, prices.get(c.id)!)} · ${c.vp} VP${h && h.round === round ? ' · <em>new</em>' : ''}</span>`
         + `</button>`
-        + chooserFor(c, h, round, drafts, true);
+        + chooserFor(c, h, round, drafts, true, held, startCredits);
     }).join('');
     return section(group, `<div class="adv-pick-grid">${buttons}</div>`);
   }).join('');
@@ -165,12 +202,13 @@ export function renderAdvancePicker(held: readonly HeldAdvance[], round: number,
  *  counted (priceList). Once the game is `over` the list only shows what the
  *  player holds. */
 export function renderCardList(held: readonly HeldAdvance[], round: number,
-  { canBuy: buyingOpen = true, drafts = new Map(), sort = 'group', dir = DEFAULT_DIR[sort], open = new Set(), confirmed = 0, over = false, startCredits = 0 }: PickerOptions = {}): string {
+  { canBuy: buyingOpen = true, drafts = new Map(), sort = 'group', dir = DEFAULT_DIR[sort], open = new Set(), confirmed = 0, over = false, startCredits = 0, region }: PickerOptions = {}): string {
+  const all = advancesFor(region);
   const canBuy = buyingOpen && !over;
   const done = confirmed >= round;
   const heldById = new Map(held.map(h => [h.id, h]));
-  const prices = priceList(held, round, startCredits);
-  const list = sections(sort, dir, prices).map(({ group, cards }) => {
+  const prices = priceList(held, round, startCredits, all);
+  const list = sections(all, sort, dir, prices).map(({ group, cards }) => {
     const rows = cards.map(c => {
       const h = heldById.get(c.id);
       const fresh = !!h && !advanceLocked(h, round, confirmed);
@@ -183,7 +221,7 @@ export function renderCardList(held: readonly HeldAdvance[], round: number,
         + `<summary><span class="adv-ref-name">${escapeHtml(c.name)}</span>`
         + `<span class="adv-ref-end"><span class="adv-ref-meta">${priceHtml(c, prices.get(c.id)!)} · ${c.vp} VP</span>${action}</span>`
         + `</summary>${cardBody(c, h)}</details>`
-        + (over ? '' : chooserFor(c, h, round, drafts, false, confirmed));
+        + (over ? '' : chooserFor(c, h, round, drafts, false, held, startCredits, confirmed));
     }).join('');
     return section(group, `<div class="adv-ref-list">${rows}</div>`);
   }).join('');
@@ -224,18 +262,18 @@ function basket(held: readonly HeldAdvance[], round: number, startCredits: numbe
     + `</div>`;
 }
 
-/** Where a player stands on the A.S.T.: their square, civ, game mode and the
- *  number of empires in the game. */
-export interface AstStanding { level: number; civNumber: number; expert: boolean; playerCount?: number }
+/** Where a player stands on the A.S.T.: their square, civ, game mode, the
+ *  number of empires in the game and their block. */
+export interface AstStanding { level: number; civNumber: number; expert: boolean; playerCount?: number; region?: Region }
 
 /** The card part of the requirement for the next age that has one, or null
  *  at the top of the board. Ages past the current one only. */
-export function nextAgeCardRequirement({ level, civNumber, expert, playerCount }: AstStanding): { age: string; parts: AgeReqPart[] } | null {
+export function nextAgeCardRequirement({ level, civNumber, expert, playerCount, region }: AstStanding): { age: string; parts: AgeReqPart[] } | null {
   const here = civAgeOfLevel(civNumber, level, expert, playerCount);
   for (const from of AST_LEVELS.filter(l => l >= level)) {
     const age = civAgeOfLevel(civNumber, from + 5, expert, playerCount);
     if (age === here || from + 5 > AST_LEVELS.at(-1)!) continue;
-    const parts = requirementParts(getAdvanceRequirement({ ast_level: from, civ_number: civNumber, player_count: playerCount }, expert))
+    const parts = requirementParts(getAdvanceRequirement({ ast_level: from, civ_number: civNumber, player_count: playerCount, region }, expert))
       .filter(p => p.type !== 'cities');
     if (parts.length) return { age: age.name, parts };
   }
@@ -275,7 +313,7 @@ const dual = (c: AdvanceCard) => c.groups[1] ? ` adv-dual adv-2-${c.groups[1]}` 
 /** The named-card credits each card receives: target id → givers. */
 const CREDITS_FROM: ReadonlyMap<string, readonly { from: AdvanceCard; n: number }[]> = (() => {
   const m = new Map<string, { from: AdvanceCard; n: number }[]>();
-  for (const from of ADVANCES) {
+  for (const from of ADVANCE_BY_ID.values()) {
     for (const [id, n] of Object.entries(from.special)) m.set(id, [...(m.get(id) ?? []), { from, n }]);
   }
   return m;
@@ -291,18 +329,22 @@ const line = (label: string, items: string[]) => items.length
  *  the credit to a named card, the named cards that credit this one, and
  *  when the player bought it. */
 function cardBody(c: AdvanceCard, held?: HeldAdvance): string {
-  const text = ADVANCE_TEXT[c.id] ?? [];
-  const attrs = text.map((t, i) => `<p>${i === 0 && SPECIAL_ABILITY_IDS.includes(c.id) ? '<strong>Special ability:</strong> ' : ''}${escapeHtml(t)}</p>`).join('');
-  const cals = (CARD_CALAMITIES[c.id] ?? []).map(e => `<p class="adv-ref-cal cal-${e.effect}">`
+  const text = ADVANCE_TEXT[c.id] ?? FAR_EAST_TEXT[c.id] ?? [];
+  const attrs = text.map((t, i) => `<p>${i === 0 && hasSpecialAbility(c.id) ? '<strong>Special ability:</strong> ' : ''}${escapeHtml(t)}</p>`).join('');
+  const cals = cardCalamities(c.id).map(e => `<p class="adv-ref-cal cal-${e.effect}">`
     + `<span class="cal-mark" aria-label="${e.effect === 'help' ? 'helps' : 'hurts'}">${e.effect === 'help' ? '＋' : '−'}</span>`
     + `<span><strong>${escapeHtml(e.calamity)}:</strong> ${escapeHtml(e.text)}</span></p>`).join('');
   const choice = held?.choice;
-  const chosen = choice ? ADVANCE_GROUPS.filter(g => choice[g]).map(g => credit(g, `${choice[g]} ${GROUP_LABEL[g]}`)) : [];
+  const chosen = choice ? ADVANCE_GROUPS.filter(g => choice[g]).map(g => credit(g, `${choice[g]! < 0 ? '−' : ''}${Math.abs(choice[g]!)} ${GROUP_LABEL[g]}`)) : [];
+  const unchosen = c.choiceKind === 'give-up' ? `${c.choiceCredits} in four colours for ${c.choiceCredits} of the fifth, chosen once`
+    : c.choiceKind === 'each-round' ? `${c.choiceCredits} in one colour, every round`
+    : c.choiceKind === 'swap-each-round' ? `swap ${c.choiceCredits} from one colour to another, every round`
+    : `${c.choiceCredits}, chosen once`;
   // A credit to or from a named card is in that card's colour (its first
   // colour, where it is listed).
   return attrs + cals
     + line('Credits', ADVANCE_GROUPS.filter(g => c.credits[g]).map(g => credit(g, `${c.credits[g]} ${GROUP_LABEL[g]}`)))
-    + (c.choiceCredits ? line('Credits of your choice', chosen.length ? chosen : [`${c.choiceCredits}, chosen once`]) : '')
+    + (c.choiceCredits ? line('Credits of your choice', chosen.length ? chosen : [unchosen]) : '')
     + line('Card credit', Object.entries(c.special).flatMap(([id, n]) => {
       const to = ADVANCE_BY_ID.get(id);
       return to ? [credit(to.groups[0]!, `${n} to ${to.name}`)] : [];

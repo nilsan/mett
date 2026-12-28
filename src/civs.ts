@@ -8,6 +8,10 @@
 import type { Region, TextColor } from './types.js';
 
 export interface CivDef {
+  /** A.S.T. ranking, lowest first. The Far East empires' numbers are printed
+   *  with a dot ("5.") and rank right after the same number without one
+   *  (Silk Road rulebook, p. 6), so "5." is stored as 5.5: unique, and in
+   *  order wherever empires are sorted by number. Show it with civLabel. */
   number: number;
   name: string;
   slug: string;
@@ -35,7 +39,26 @@ export const CIVS: CivDef[] = [
   { number: 16, name: 'Indus',    slug: 'indus',    color: '#3F8D43', textColor: 'white', defRegion: 'east' },
   { number: 17, name: 'Egypt',    slug: 'egypt',    color: '#F7E6DE', textColor: 'black', defRegion: 'west' },
   { number: 18, name: 'Parthia',  slug: 'parthia',  color: '#847C49', textColor: 'white', defRegion: 'east' },
+  // The Far East and The Silk Road. Tibet's grey and Zhangzhung's blue are
+  // sampled from the A.S.T. boards pictured in the Silk Road rulebook (p. 4).
+  { number: 1.5,  name: 'Mongol',     slug: 'mongol',     color: '#288745', textColor: 'white', defRegion: 'fareast' },
+  { number: 3.5,  name: 'Majapahit',  slug: 'majapahit',  color: '#EEAEC9', textColor: 'black', defRegion: 'fareast' },
+  { number: 5.5,  name: 'Heian',      slug: 'heian',      color: '#8E4C8A', textColor: 'white', defRegion: 'fareast' },
+  { number: 7.5,  name: 'Dai Viet',   slug: 'dai-viet',   color: '#F8A82D', textColor: 'black', defRegion: 'fareast' },
+  { number: 9.5,  name: 'Ming',       slug: 'ming',       color: '#F5CE0F', textColor: 'black', defRegion: 'fareast' },
+  { number: 11.5, name: 'Srivijaya',  slug: 'srivijaya',  color: '#A3D3E1', textColor: 'black', defRegion: 'fareast' },
+  { number: 13.5, name: 'Tang',       slug: 'tang',       color: '#E52E80', textColor: 'white', defRegion: 'fareast' },
+  { number: 15.5, name: 'Khmer',      slug: 'khmer',      color: '#FFEAB1', textColor: 'black', defRegion: 'fareast' },
+  { number: 17.5, name: 'Song',       slug: 'song',       color: '#49A8DE', textColor: 'black', defRegion: 'fareast' },
+  { number: 19.5, name: 'Sulawesi',   slug: 'sulawesi',   color: '#ABC468', textColor: 'black', defRegion: 'fareast' },
+  { number: 20,   name: 'Zhangzhung', slug: 'zhangzhung', color: '#0F7298', textColor: 'white', defRegion: 'east' },
+  { number: 21.5, name: 'Tibet',      slug: 'tibet',      color: '#8C8A90', textColor: 'black', defRegion: 'fareast' },
 ];
+
+/** An empire's number as printed. */
+export function civLabel(number: number): string {
+  return Number.isInteger(number) ? String(number) : `${Math.floor(number)}.`;
+}
 
 // Recommended civ selection per player count.
 // Based on official Mega Empires Scenarios rulebook (mega-empires.com).
@@ -123,25 +146,103 @@ export const SETUP_RECOMMENDATIONS: Record<number, SetupRecommendation> = {
   },
 };
 
+// ─── Far East scenarios (The Far East – North and South, 3–11 players) ───────
+// North and South rulebooks 3-5 players, p. 7-8; 6-11 players, p. 6-9.
+const setup = (civNumbers: number[], regionOverrides: Record<number, Region> = {}, note?: string): SetupRecommendation =>
+  ({ civNumbers, regionOverrides, ...(note ? { note } : {}) });
+const FE = { mongol: 1.5, majapahit: 3.5, heian: 5.5, daiViet: 7.5, ming: 9.5, srivijaya: 11.5, tang: 13.5, khmer: 15.5, song: 17.5, sulawesi: 19.5, tibet: 21.5 };
+const ZHANGZHUNG = 20;
+
+export const NORTH_SCENARIOS: Record<number, SetupRecommendation> = {
+  3: setup([FE.mongol, FE.heian, FE.ming]),
+  4: setup([FE.mongol, FE.heian, FE.ming, FE.song]),
+  5: setup([FE.mongol, FE.heian, FE.ming, FE.song, FE.tang]),
+};
+export const SOUTH_SCENARIOS: Record<number, SetupRecommendation> = {
+  3: setup([FE.daiViet, FE.khmer, FE.srivijaya]),
+  4: setup([FE.daiViet, FE.khmer, FE.srivijaya, FE.majapahit]),
+  5: setup([FE.daiViet, FE.khmer, FE.srivijaya, FE.majapahit, FE.sulawesi]),
+};
+
+const FAR_EAST_6 = [FE.ming, FE.song, FE.tang, FE.daiViet, FE.khmer, FE.srivijaya];
+const FAR_EAST_8 = [...FAR_EAST_6, FE.mongol, FE.majapahit];
+export const FAR_EAST_SCENARIOS: Record<number, SetupRecommendation> = {
+  6: setup(FAR_EAST_6),
+  7: setup([FE.mongol, FE.heian, FE.ming, FE.song, FE.tang, FE.daiViet, FE.khmer]),
+  8: setup(FAR_EAST_8),
+  9: setup([...FAR_EAST_8, FE.heian]),
+  10: setup([...FAR_EAST_8, FE.heian, FE.sulawesi]),
+  11: setup([...FAR_EAST_8, FE.heian, FE.sulawesi, FE.tibet]),
+};
+
+// ─── The Silk Road (12–30 players) ───────────────────────────────────────────
+// 12-20: the East and the Far East, each count adding one empire. 21-30: all
+// three blocks. Zhangzhung always plays in the East block.
+const SILK_12 = [ZHANGZHUNG, 10, 4, 18, 16, 8, FE.tang, FE.song, FE.tibet, FE.daiViet, FE.khmer, FE.srivijaya];
+const SILK_ADDED = [FE.ming, 12, FE.majapahit, 6, FE.mongol, 2, FE.heian, 14];
+// Hellas, Hatti, Minoa, Assyria, Egypt; then the East; then the Far East.
+const SILK_22 = [15, 9, 1, 3, 17, 6, 18, ZHANGZHUNG, 10, 4, 16, 8, 12, 2,
+  FE.tang, FE.song, FE.ming, FE.tibet, FE.daiViet, FE.khmer, FE.srivijaya, FE.majapahit];
+const SILK_24 = [...SILK_22, 11, 7];
+const SILK_28 = [...SILK_24, FE.mongol, 14, 5, FE.heian];
+
+export const SILK_ROAD_SCENARIOS: Record<number, SetupRecommendation> = {
+  ...Object.fromEntries(Array.from({ length: 9 }, (_, i) => [12 + i, setup([...SILK_12, ...SILK_ADDED.slice(0, i)])])),
+  21: setup(SILK_22.filter(n => n !== FE.majapahit), { 6: 'west', 18: 'west' }, 'Babylon + Parthia → West'),
+  22: setup(SILK_22, { 6: 'west', 18: 'west' }, 'Babylon + Parthia → West'),
+  23: setup([...SILK_22, 14], { 6: 'west', 14: 'west' }, 'Babylon + Nubia → West'),
+  24: setup(SILK_24, { 6: 'west' }, 'Babylon → West'),
+  25: setup([...SILK_24, FE.mongol], { 6: 'west' }, 'Babylon → West'),
+  26: setup([...SILK_24, FE.mongol, 14], { 6: 'west' }, 'Babylon → West'),
+  27: setup([...SILK_24, FE.mongol, 14, 5], { 6: 'west' }, 'Babylon → West'),
+  28: setup(SILK_28, { 6: 'west' }, 'Babylon → West'),
+  29: setup([...SILK_28, 13]),
+  30: setup([...SILK_28, 13, FE.sulawesi], { 6: 'west', [FE.tibet]: 'east' }, 'Babylon → West, Tibet → East'),
+};
+
+// ─── Choosing a setup ────────────────────────────────────────────────────────
+
+export type ScenarioId = 'west' | 'east' | 'combined' | 'north' | 'south' | 'fareast' | 'silkroad';
+
+/** Every official setup, in the order the setup page offers them. */
+export const SCENARIOS: Readonly<Record<ScenarioId, { label: string; setups: Record<number, SetupRecommendation> }>> = {
+  west:     { label: 'West',                       setups: WEST_SCENARIOS },
+  east:     { label: 'East',                       setups: EAST_SCENARIOS },
+  combined: { label: 'West + East',                setups: SETUP_RECOMMENDATIONS },
+  north:    { label: 'Far East – North',           setups: NORTH_SCENARIOS },
+  south:    { label: 'Far East – South',           setups: SOUTH_SCENARIOS },
+  fareast:  { label: 'Far East',                   setups: FAR_EAST_SCENARIOS },
+  silkroad: { label: 'Silk Road',                  setups: SILK_ROAD_SCENARIOS },
+};
+
+/** The scenarios that have a setup for this many players; the first is the default. */
+export function scenariosFor(playerCount: number): ScenarioId[] {
+  return (Object.keys(SCENARIOS) as ScenarioId[]).filter(id => SCENARIOS[id].setups[playerCount]);
+}
+
 // ─── AST era profile sets ─────────────────────────────────────────────────────
 //
 // EXPERT MODE — two groups:
-//   Slow-start (5 Stone, 2 EBA, 3 MBA): Minoa(1), Saba(2), Kushan(10), Iberia(13)
+//   Slow-start (5 Stone, 2 EBA, 3 MBA): Minoa(1), Saba(2), Kushan(10), Iberia(13),
+//     Mongol(1.), Majapahit(3.), Heian(5.), Sulawesi(19.)
 //   Normal     (4 Stone, 3 EBA, 3 MBA): all other civs
 //
 // BASIC MODE — three groups:
-//   Slow-start (5 Stone, 3 EBA, 2 MBA): Minoa(1), Saba(2)
-//   Late-start (4 Stone, 4 EBA, 2 MBA): Celt(5), Carthage(7), Iberia(13), Parthia(18)
+//   Slow-start (5 Stone, 3 EBA, 2 MBA): Minoa(1), Saba(2), Majapahit(3.), Sulawesi(19.)
+//   Late-start (4 Stone, 4 EBA, 2 MBA): Celt(5), Carthage(7), Iberia(13), Parthia(18), Mongol(1.)
 //   Normal     (4 Stone, 3 EBA, 3 MBA): all other civs
+//
+// The Far East rows are read from the boards pictured in the rulebooks (North
+// and South 3-5 players p. 5, Silk Road p. 4); every board shows the same rows.
 //
 // All civs: 3 LBA, 1 EIA, 2 LIA (expert) / 1 LIA (basic) — plus level 80 unreachable in basic
 //
 // The "stoneEnd" and "ebaEnd" values are the LAST COLUMN of that era.
 // Stone always starts at 5; EBA starts at stoneEnd+5; MBA ends at 50; LBA = [55,60,65].
 
-export const LATE_BRONZE_BASIC  = new Set([1, 2]);           // slow-start in basic
-export const LATE_BRONZE_EXPERT = new Set([1, 2, 10, 13]);   // slow-start in expert
-export const LATE_START         = new Set([5, 7, 13, 18]);   // late-start (basic only)
+export const LATE_BRONZE_BASIC  = new Set([1, 2, 3.5, 19.5]);                   // slow-start in basic
+export const LATE_BRONZE_EXPERT = new Set([1, 2, 10, 13, 1.5, 3.5, 5.5, 19.5]); // slow-start in expert
+export const LATE_START         = new Set([5, 7, 13, 18, 1.5]);                 // late-start (basic only)
 
 export interface CivAstProfile {
   stoneEnd: number;  // last Stone Age level (20 or 25)
@@ -152,7 +253,8 @@ export interface CivAstProfile {
 // THE EAST with 3-4 players has its own A.S.T. (scenarios rulebook p. 6-7):
 // Parthia's Middle Bronze Age starts at 40 (Basic) and Kushan's Early Bronze
 // Age at 25 (Expert), which is the normal row. THE WEST has no such change,
-// and neither empire plays there, so the player count is enough to tell.
+// and neither empire plays there or in the Far East, so the player count is
+// enough to tell.
 const NORMAL_IN_SMALL_GAME = new Set([10, 18]);
 
 /** Return the per-empire AST era profile for the given mode and number of

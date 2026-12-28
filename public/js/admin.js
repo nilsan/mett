@@ -1,4 +1,53 @@
 (() => {
+  // src/shared/far-east-advances.ts
+  var FAR_EAST_ADVANCES = [
+    { id: "astrology", name: "Astrology", cost: 50, vp: 1, groups: ["religion"], credits: { civics: 5, religion: 10 }, special: { "performing-arts": 10 } },
+    { id: "performing-arts", name: "Performing Arts", cost: 160, vp: 3, groups: ["arts"], credits: { arts: 10, crafts: 5 }, special: { "religious-conversion": 20 } },
+    { id: "religious-conversion", name: "Religious Conversion", cost: 240, vp: 6, groups: ["religion"], credits: { science: 5, religion: 20 }, special: {} },
+    { id: "hydraulic-engineering", name: "Hydraulic Engineering", cost: 50, vp: 1, groups: ["science"], credits: { science: 10, arts: 5 }, special: { "pound-lock": 10 } },
+    { id: "pound-lock", name: "Pound Lock", cost: 120, vp: 3, groups: ["science"], credits: { science: 10, civics: 5 }, special: { "silk-routes": 20 } },
+    { id: "silk-routes", name: "Silk Routes", cost: 260, vp: 6, groups: ["crafts"], credits: { crafts: 20, religion: 5 }, special: {} },
+    { id: "syllabic-script", name: "Syllabic Script", cost: 50, vp: 1, groups: ["arts"], credits: { arts: 10, crafts: 5, religion: 5 }, special: { "movable-type-printing": 10 } },
+    { id: "movable-type-printing", name: "Movable Type Printing", cost: 160, vp: 3, groups: ["science"], credits: { science: 10, religion: 5 }, special: { standardization: 20 }, choiceCredits: 10, choiceKind: "one-colour" },
+    { id: "standardization", name: "Standardization", cost: 250, vp: 6, groups: ["crafts"], credits: { science: 5, crafts: 20 }, special: {} },
+    { id: "urban-planning", name: "Urban Planning", cost: 50, vp: 1, groups: ["civics"], credits: { science: 5, crafts: 5, civics: 10 }, special: { "temple-construction": 10 } },
+    { id: "temple-construction", name: "Temple Construction", cost: 130, vp: 3, groups: ["arts"], credits: { arts: 10, religion: 5 }, special: { "the-pinnacle-temple": 20 } },
+    { id: "the-pinnacle-temple", name: "The Pinnacle Temple", cost: 280, vp: 6, groups: ["religion"], credits: { crafts: 5, religion: 20 }, special: {} },
+    { id: "water-conservation", name: "Water Conservation", cost: 50, vp: 1, groups: ["crafts"], credits: { arts: 5, crafts: 10, civics: 5 }, special: { pharmacology: 10 } },
+    { id: "pharmacology", name: "Pharmacology", cost: 150, vp: 3, groups: ["science"], credits: { science: 10, crafts: 5 }, special: { "sanitation-system": 20 } },
+    { id: "sanitation-system", name: "Sanitation System", cost: 230, vp: 6, groups: ["science"], credits: { science: 20, civics: 5 }, special: {} },
+    { id: "nomadic-lifestyle", name: "Nomadic Lifestyle", cost: 60, vp: 1, groups: ["religion"], credits: { science: 5, arts: 5, religion: 10 }, special: { horsemanship: 10 } },
+    { id: "horsemanship", name: "Horsemanship", cost: 150, vp: 3, groups: ["crafts"], credits: { crafts: 10, religion: 5 }, special: { "postal-system": 20 } },
+    { id: "postal-system", name: "Postal System", cost: 220, vp: 6, groups: ["civics"], credits: { civics: 20, religion: 5 }, special: {} },
+    { id: "rigging-and-knotting", name: "Rigging and Knotting", cost: 60, vp: 1, groups: ["crafts"], credits: { science: 5, crafts: 10 }, special: { metallurgy: 10 } },
+    { id: "metallurgy", name: "Metallurgy", cost: 160, vp: 3, groups: ["crafts"], credits: { crafts: 10, civics: 5 }, special: { "treasure-voyages": 20 } },
+    { id: "treasure-voyages", name: "Treasure Voyages", cost: 260, vp: 6, groups: ["civics"], credits: { crafts: 5, civics: 20 }, special: {} },
+    { id: "administrative-system", name: "Administrative System", cost: 70, vp: 1, groups: ["civics"], credits: { civics: 10, religion: 5 }, special: { "paper-money": 10 } },
+    { id: "paper-money", name: "Paper Money", cost: 140, vp: 3, groups: ["crafts"], credits: { arts: 5, crafts: 10 }, special: { "advanced-tax-system": 20 }, choiceCredits: 10, choiceKind: "one-colour" },
+    { id: "advanced-tax-system", name: "Advanced Tax System", cost: 240, vp: 6, groups: ["civics"], credits: { arts: 5, civics: 20 }, special: {} },
+    { id: "primal-philosophy", name: "Primal Philosophy", cost: 70, vp: 1, groups: ["science"], credits: { science: 10, civics: 5, religion: 5 }, special: { alchemy: 10 } },
+    { id: "alchemy", name: "Alchemy", cost: 150, vp: 3, groups: ["religion"], credits: { arts: 5, religion: 10 }, special: { gunpowder: 20 } },
+    { id: "gunpowder", name: "Gunpowder", cost: 270, vp: 6, groups: ["science"], credits: { science: 20, crafts: 5 }, special: {} },
+    { id: "theater", name: "Theater", cost: 70, vp: 1, groups: ["arts"], credits: { science: 5, arts: 10 }, special: { "peaceful-integration": 10 } },
+    { id: "peaceful-integration", name: "Peaceful Integration", cost: 170, vp: 3, groups: ["religion"], credits: { civics: 5, religion: 10 }, special: { "esoteric-doctrine": 20 } },
+    { id: "esoteric-doctrine", name: "Esoteric Doctrine", cost: 230, vp: 6, groups: ["arts"], credits: { arts: 20, religion: 5 }, special: {}, choiceCredits: 10, choiceKind: "swap-each-round" },
+    { id: "magnetic-compass", name: "Magnetic Compass", cost: 80, vp: 1, groups: ["science"], credits: { science: 10, crafts: 5 }, special: { "maritime-dominance": 10 } },
+    { id: "maritime-dominance", name: "Maritime Dominance", cost: 130, vp: 3, groups: ["civics"], credits: { science: 5, civics: 10 }, special: { "political-influence": 20 } },
+    { id: "political-influence", name: "Political Influence", cost: 240, vp: 6, groups: ["arts"], credits: { arts: 20, civics: 5 }, special: {} },
+    { id: "shamanism", name: "Shamanism", cost: 80, vp: 1, groups: ["religion"], credits: { crafts: 5, religion: 10 }, special: { "spiritual-guidance": 10 } },
+    { id: "spiritual-guidance", name: "Spiritual Guidance", cost: 140, vp: 3, groups: ["religion"], credits: { science: 5, religion: 10 }, special: { "the-four-arts": 20 } },
+    { id: "the-four-arts", name: "The Four Arts", cost: 260, vp: 6, groups: ["arts"], credits: { science: 5, arts: 20 }, special: {}, choiceCredits: 10, choiceKind: "give-up" },
+    { id: "literature", name: "Literature", cost: 90, vp: 1, groups: ["arts"], credits: { arts: 10, civics: 5 }, special: { "court-culture": 10 }, choiceCredits: 5, choiceKind: "one-colour" },
+    { id: "court-culture", name: "Court Culture", cost: 150, vp: 3, groups: ["arts"], credits: { science: 5, arts: 10 }, special: { "school-of-principle": 20 } },
+    { id: "school-of-principle", name: "School of Principle", cost: 220, vp: 6, groups: ["religion"], credits: { civics: 5, religion: 20 }, special: {} },
+    { id: "martial-arts", name: "Martial Arts", cost: 90, vp: 1, groups: ["civics"], credits: { arts: 5, civics: 10 }, special: { "military-strategy": 10 } },
+    { id: "military-strategy", name: "Military Strategy", cost: 170, vp: 3, groups: ["civics"], credits: { arts: 5, civics: 10 }, special: { "the-great-wall": 20 } },
+    { id: "the-great-wall", name: "The Great Wall", cost: 240, vp: 6, groups: ["crafts"], credits: { arts: 5, crafts: 20 }, special: {} },
+    { id: "paddy-field-farming", name: "Paddy Field Farming", cost: 90, vp: 1, groups: ["crafts"], credits: { crafts: 10, religion: 5 }, special: { feudalism: 10 } },
+    { id: "feudalism", name: "Feudalism", cost: 150, vp: 3, groups: ["civics"], credits: { crafts: 5, civics: 10 }, special: { "mechanical-clock": 20 } },
+    { id: "mechanical-clock", name: "Mechanical Clock", cost: 260, vp: 6, groups: ["science"], credits: { science: 20, arts: 5 }, special: {}, choiceCredits: 10, choiceKind: "each-round" }
+  ];
+
   // src/shared/advances.ts
   var ADVANCE_GROUPS = ["science", "arts", "crafts", "civics", "religion"];
   var ADVANCES = [
@@ -54,9 +103,40 @@
     { id: "military", name: "Military", cost: 170, vp: 3, groups: ["civics"], credits: { crafts: 5, civics: 10 }, special: { "advanced-military": 20 } },
     { id: "advanced-military", name: "Advanced Military", cost: 240, vp: 6, groups: ["civics"], credits: { science: 5, civics: 20 }, special: {} }
   ];
-  var ADVANCE_BY_ID = new Map(ADVANCES.map((a) => [a.id, a]));
+  var ADVANCE_BY_ID = new Map([...ADVANCES, ...FAR_EAST_ADVANCES].map((a) => [a.id, a]));
+  function advancesFor(region) {
+    return region === "fareast" ? FAR_EAST_ADVANCES : ADVANCES;
+  }
+  var added = (choice = {}) => Object.values(choice).reduce((sum, n) => sum + Math.max(0, n), 0);
+  var isPerRoundChoice = (card) => card.choiceKind === "each-round" || card.choiceKind === "swap-each-round";
+  function perRoundCreditsLeft(card, held, round) {
+    return Math.max(0, card.choiceCredits * (round - held.round) - added(held.choice));
+  }
   function creditChoiceOpen(held, round, confirmed = 0) {
+    const card = ADVANCE_BY_ID.get(held.id);
+    if (card && isPerRoundChoice(card))
+      return perRoundCreditsLeft(card, held, round) > 0;
     return !held.choice || held.round === round && confirmed < round;
+  }
+  function nothingToGiveUp(card, round, held, start = 0) {
+    if (card.choiceKind !== "give-up")
+      return false;
+    const had = colourCredits(held, round, start);
+    return ADVANCE_GROUPS.every((g) => had[g] < card.choiceCredits);
+  }
+  function pickColour(card, saved, draft, g) {
+    const amount = card.choiceCredits;
+    const plus = (c, group, n) => ({ ...c, [group]: (c[group] ?? 0) + n });
+    switch (card.choiceKind) {
+      case "give-up":
+        return { choice: Object.fromEntries(ADVANCE_GROUPS.map((x) => [x, x === g ? -amount : amount])), done: true };
+      case "each-round":
+        return { choice: plus(saved ?? {}, g, amount), done: true };
+      case "swap-each-round":
+        return draft ? { choice: plus(draft, g, amount), done: true } : { choice: plus(saved ?? {}, g, -amount), done: false };
+      default:
+        return { choice: { [g]: amount }, done: true };
+    }
   }
   function advanceTotals(ids, catalogue = ADVANCE_BY_ID) {
     const t = { adv_1vp: 0, adv_3vp: 0, adv_6vp: 0, adv_points: 0 };
@@ -86,6 +166,8 @@
       for (const g of ADVANCE_GROUPS)
         total[g] += (card.credits[g] ?? 0) + (h.choice?.[g] ?? 0);
     }
+    for (const g of ADVANCE_GROUPS)
+      total[g] = Math.max(0, total[g]);
     return total;
   }
   function advanceCost(cardId, held, round, start = 0, catalogue = ADVANCE_BY_ID) {
@@ -133,10 +215,10 @@
       prices.set(best.library, Math.max(0, prices.get(best.library) - LIBRARY_DISCOUNT));
     return { total: [...prices.values()].reduce((a, b) => a + b, 0), prices };
   }
-  function priceList(held, round, start = 0) {
+  function priceList(held, round, start = 0, cards = ADVANCES) {
     const now = purchaseCost(held, round, start);
     const out = new Map;
-    for (const c of ADVANCES) {
+    for (const c of cards) {
       const h = held.find((x) => x.id === c.id);
       if (h)
         out.set(c.id, h.round < round ? c.cost : now.prices.get(c.id) ?? c.cost);
@@ -150,6 +232,171 @@
   function escapeHtml(s) {
     return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   }
+
+  // src/shared/far-east-calamities.ts
+  var FAR_EAST_CALAMITIES = [
+    { name: "Monsoon", stack: 2, kind: "minor", text: ["Destroy all your ships and take 1 damage for each."] },
+    { name: "Bribery", stack: 3, kind: "minor", text: ["Return half of your treasury tokens to stock, rounded up."] },
+    { name: "Wildfires", stack: 4, kind: "minor", text: ["Take 5 damage. You may pay 1 treasury token per damage to prevent it."] },
+    { name: "Deforestation", stack: 5, kind: "minor", text: ["Reduce 1 of your cities, or pay 5 treasury tokens to prevent it."] },
+    { name: "Locust Swarm", stack: 6, kind: "minor", text: ["Take 5 damage."] },
+    { name: "Flash Floods", stack: 7, kind: "minor", text: ["Take 5 damage in total from areas with a river."] },
+    { name: "Trade Disruption", stack: 8, kind: "minor", text: ["Discard 2 commodity cards of your choice, or pay 5 treasury tokens to prevent it."] },
+    { name: "Anarchy", stack: 9, kind: "minor", text: ["In one area with the most of your tokens, all your tokens become barbarian tokens."] },
+    { name: "Seismic Activity", stack: 2, kind: "non-tradeable", text: ["Destroy 1 of your cities, with any tokens in its area. You may reduce 1 city of another player in an area next to it by land or water."] },
+    { name: "Betrayal", stack: 2, kind: "tradeable", text: ["The beneficiary picks 1 area and annexes all your units there, city and tokens."] },
+    { name: "Drought", stack: 3, kind: "non-tradeable", text: ["Reduce 2 of your cities. Pick 3 other players (1 with 3–4 players), who each reduce 1.", "After that you and they each take 5 damage from areas with a printed population limit of 1 or 2."] },
+    { name: "Rebellion", stack: 3, kind: "tradeable", text: ["With 4–5 cities, reduce 1 of them. With 6–7, reduce 2. With 8–9, reduce 3."] },
+    { name: "Raging River", stack: 4, kind: "non-tradeable", text: ["On the river system with the most of your unit points, take 10 damage in total. Every other player with units downstream of that damage takes 5 damage from the same system."] },
+    { name: "Superstition", stack: 4, kind: "tradeable", text: ["Reduce 3 of your cities."] },
+    { name: "Splintered Empire", stack: 5, kind: "non-tradeable", text: ["The beneficiary annexes unit points equal to twice your number of cities. You pick the units: neighbouring areas, and all your units in each area you pick."] },
+    { name: "Barbarian Hordes", stack: 5, kind: "tradeable", text: ["The beneficiary places 15 barbarian tokens in one of your cities, a wilderness city if possible, and they attack it. Barbarians above the population limit move on to a neighbouring area with your units and fight there, until none are left over. If they have nowhere to go, the surplus is destroyed."] },
+    { name: "Typhoon", stack: 6, kind: "non-tradeable", text: ["Take the open sea area with the most of your cities beside it. Reduce 3 of your cities beside it; every other player reduces 1 of theirs there. No effect if none of your cities is beside an open sea area."] },
+    { name: "Epidemic", stack: 6, kind: "tradeable", text: ["Take 15 damage. Pick 2 other players (1 with 3–4 players), not the beneficiary, who take 10 damage each."] },
+    { name: "Intrigue", stack: 7, kind: "non-tradeable", text: ["The beneficiary annexes unit points equal to twice your number of cities, and picks the units: neighbouring areas, and all your units in each area they pick."] },
+    { name: "Civil Disorder", stack: 7, kind: "tradeable", text: ["Reduce all but 3 of your cities."] },
+    { name: "Extortion", stack: 8, kind: "non-tradeable", text: ["Discard commodity cards worth at least 15 points; a set counts at its set value."] },
+    { name: "Iconoclasm", stack: 8, kind: "tradeable", text: ["Reduce 4 of your cities. Pick 2 other players (1 with 3–4 players), not the beneficiary, who reduce 1 city each."] },
+    { name: "Regression", stack: 9, kind: "non-tradeable", text: ["Your marker on the A.S.T. moves 1 step back."] },
+    { name: "Pirate Invasion", stack: 9, kind: "tradeable", text: ["The beneficiary turns 2 of your cities into pirate cities, and 1 more if you have a city in an area with a pirate ship. Then you turn 1 city each of 2 other players (1 with 3–4 players), not the beneficiary, into pirate cities.", "Cities in areas with a river or a pirate ship go first; without any, cities in coastal areas."] }
+  ];
+  var TRADED = "the player who traded the calamity to you. If you drew it yourself, or no one can tell who traded it: the player with the most cities in stock (tie: most tokens in stock, then A.S.T. ranking).";
+  var STOCK = "the player with the most cities in stock (tie: most tokens in stock, then A.S.T. ranking). Never the primary victim.";
+  var reduce = (none) => (n) => n > 0 ? `Reduce ${n} of your cities.` : none;
+  var damage = (none = "No damage.") => (n) => n > 0 ? `Take ${n} damage.` : none;
+  var FAR_EAST_ROLES = {
+    ...Object.fromEntries(FAR_EAST_CALAMITIES.filter((c) => c.kind === "minor").map((c) => [c.name, { primary: { say: () => c.text[0] } }])),
+    "Seismic Activity": {
+      primary: { say: () => "Destroy 1 of your cities, with any tokens in its area." },
+      others: "You may reduce one of their cities next to the destroyed one."
+    },
+    Betrayal: {
+      primary: { n: 1, say: (n) => `The beneficiary annexes all your units in ${n} ${n === 1 ? "area" : "areas"}.` },
+      beneficiary: `${TRADED} They pick the area.`
+    },
+    Drought: {
+      primary: { n: 2, say: (n) => `${n > 0 ? `Reduce ${n} of your cities` : "No city is reduced"}, then take 5 damage from areas with a printed limit of 1 or 2.` },
+      secondary: { n: 1, who: "3 players the primary victim picks, 1 with 3–4 players", say: (n) => `${n > 0 ? `Reduce ${n} of your cities` : "No city is reduced"}, then take 5 damage from areas with a printed limit of 1 or 2.` }
+    },
+    Rebellion: { primary: { say: () => "With 4–5 cities reduce 1, with 6–7 reduce 2, with 8–9 reduce 3." } },
+    "Raging River": {
+      primary: { n: 10, say: (n) => n > 0 ? `Take ${n} damage from the river system with the most of your unit points.` : "No damage." },
+      secondary: { n: 5, who: "every other player with units downstream of that damage", say: (n) => n > 0 ? `Take ${n} damage from that river system.` : "No damage." }
+    },
+    Superstition: { primary: { n: 3, say: reduce("No city is reduced.") } },
+    "Splintered Empire": {
+      primary: { say: () => "The beneficiary annexes unit points equal to twice your number of cities; you pick them, in neighbouring areas." },
+      beneficiary: `${STOCK} They annex the units.`
+    },
+    "Barbarian Hordes": {
+      primary: { n: 15, say: (n) => `${n} barbarian tokens attack one of your cities and keep attacking your units while they exceed a population limit.` },
+      beneficiary: `${TRADED} They pick the city (a wilderness city if possible) and move the barbarians.`
+    },
+    Typhoon: {
+      primary: { n: 3, say: (n) => n > 0 ? `Reduce ${n} of your cities beside the open sea area with the most of your cities.` : "No city is reduced." },
+      secondary: { n: 1, who: "every other player with cities beside that sea area", say: (n) => n > 0 ? `Reduce ${n} of your cities beside it.` : "No city is reduced." }
+    },
+    Epidemic: {
+      primary: { n: 15, say: damage() },
+      secondary: { n: 10, who: "2 other players the primary victim picks, 1 with 3–4 players, not the beneficiary", say: damage() },
+      beneficiary: `${TRADED} They can’t be picked as a secondary victim.`
+    },
+    Intrigue: {
+      primary: { say: () => "The beneficiary annexes unit points equal to twice your number of cities, in neighbouring areas." },
+      beneficiary: `${STOCK} They pick the units and annex them.`
+    },
+    "Civil Disorder": { primary: { n: 3, say: (n) => `Reduce all but ${n} of your cities.` }, higherIsBetter: true },
+    Extortion: { primary: { n: 15, say: (n) => n > 0 ? `Discard commodity cards worth at least ${n} points.` : "Nothing to discard." } },
+    Iconoclasm: {
+      primary: { n: 4, say: reduce("No city is reduced. It still hits the secondary victims.") },
+      secondary: { n: 1, who: "2 other players the primary victim picks, 1 with 3–4 players, not the beneficiary", say: reduce("No city is reduced.") },
+      beneficiary: `${TRADED} They can’t be picked as a secondary victim.`
+    },
+    Regression: { primary: { n: 1, say: (n) => n > 0 ? `Your A.S.T. marker moves ${n} ${n === 1 ? "step" : "steps"} back.` : "Your A.S.T. marker stays." } },
+    "Pirate Invasion": {
+      primary: { n: 2, say: (n) => `The beneficiary turns ${n} of your cities into pirate cities, and 1 more if you have a city in an area with a pirate ship.` },
+      secondary: { who: "2 other players the primary victim picks, 1 with 3–4 players, not the beneficiary", say: () => "1 of your cities becomes a pirate city." },
+      beneficiary: `${TRADED} They pick your cities and can’t be picked as a secondary victim.`
+    }
+  };
+  var fewer = (n) => `Reduce ${n} fewer ${n === 1 ? "city" : "cities"}.`;
+  var MORE_CITY = "Reduce 1 more city.";
+  var primary = (s) => `As the primary victim: ${s[0].toLowerCase()}${s.slice(1)}`;
+  var annexed = (sign) => `5 ${sign} of your unit points are annexed.`;
+  var FAR_EAST_CARD_CALAMITIES = {
+    "administrative-system": [{ calamity: "Extortion", effect: "hurt", text: "Discard 5 more points.", delta: 5 }],
+    "advanced-tax-system": [{ calamity: "Civil Disorder", effect: "hurt", text: MORE_CITY, delta: -1 }],
+    alchemy: [
+      { calamity: "Epidemic", effect: "help", text: "As a secondary victim: prevent 5 damage.", role: "secondary", delta: -5 },
+      { calamity: "Intrigue", effect: "help", text: annexed("fewer") }
+    ],
+    "court-culture": [
+      { calamity: "Superstition", effect: "help", text: fewer(1), delta: -1 },
+      { calamity: "Extortion", effect: "hurt", text: "Discard 5 more points.", delta: 5 }
+    ],
+    "esoteric-doctrine": [{ calamity: "Iconoclasm", effect: "hurt", text: primary(MORE_CITY), role: "primary", delta: 1 }],
+    feudalism: [
+      { calamity: "Splintered Empire", effect: "help", text: annexed("fewer") },
+      { calamity: "Intrigue", effect: "hurt", text: annexed("more") }
+    ],
+    gunpowder: [{ calamity: "Splintered Empire", effect: "hurt", text: annexed("more") }],
+    horsemanship: [
+      { calamity: "Raging River", effect: "help", text: "Prevent 5 damage.", delta: -5 },
+      { calamity: "Epidemic", effect: "hurt", text: "As the primary victim: take 5 more damage.", role: "primary", delta: 5 }
+    ],
+    literature: [{ calamity: "Civil Disorder", effect: "help", text: fewer(2), delta: 2 }],
+    "maritime-dominance": [{ calamity: "Typhoon", effect: "hurt", text: "As the primary victim: all your cities beside that sea area are reduced, less what your other cards save.", role: "primary" }],
+    "mechanical-clock": [{ calamity: "Betrayal", effect: "hurt", text: "The beneficiary annexes 1 more area.", delta: 1 }],
+    "military-strategy": [
+      { calamity: "Pirate Invasion", effect: "help", text: "As the primary victim: 1 fewer city is replaced. You can’t be picked as a secondary victim.", role: "primary", delta: -1, noSecondary: true },
+      { calamity: "Splintered Empire", effect: "hurt", text: annexed("more") }
+    ],
+    "movable-type-printing": [{ calamity: "Iconoclasm", effect: "hurt", text: primary(MORE_CITY), role: "primary", delta: 1 }],
+    "paper-money": [{ calamity: "Extortion", effect: "help", text: "Discard 5 fewer points.", delta: -5 }],
+    "peaceful-integration": [{ calamity: "Superstition", effect: "hurt", text: MORE_CITY, delta: 1 }],
+    "performing-arts": [
+      { calamity: "Splintered Empire", effect: "help", text: annexed("fewer") },
+      { calamity: "Iconoclasm", effect: "help", text: fewer(1), delta: -1 }
+    ],
+    pharmacology: [
+      { calamity: "Typhoon", effect: "help", text: fewer(1), delta: -1 },
+      { calamity: "Epidemic", effect: "help", text: "Prevent 5 damage.", delta: -5 }
+    ],
+    "political-influence": [{ calamity: "Intrigue", effect: "hurt", text: annexed("more") }],
+    "postal-system": [{ calamity: "Barbarian Hordes", effect: "hurt", text: "5 more barbarian tokens.", delta: 5 }],
+    "pound-lock": [
+      { calamity: "Drought", effect: "help", text: `${fewer(1)} The damage stays.`, delta: -1 },
+      { calamity: "Raging River", effect: "help", text: "Prevent 5 damage.", delta: -5 }
+    ],
+    "primal-philosophy": [{ calamity: "Epidemic", effect: "help", text: "As the primary victim: prevent 5 damage.", role: "primary", delta: -5 }],
+    "religious-conversion": [{ calamity: "Barbarian Hordes", effect: "hurt", text: "5 more barbarian tokens.", delta: 5 }],
+    "rigging-and-knotting": [{ calamity: "Typhoon", effect: "help", text: primary(fewer(1)), role: "primary", delta: -1 }],
+    shamanism: [
+      { calamity: "Superstition", effect: "help", text: fewer(1), delta: -1 },
+      { calamity: "Civil Disorder", effect: "help", text: fewer(1), delta: 1 }
+    ],
+    "silk-routes": [{ calamity: "Epidemic", effect: "hurt", text: "As the primary victim: take 5 more damage.", role: "primary", delta: 5 }],
+    "spiritual-guidance": [
+      { calamity: "Civil Disorder", effect: "help", text: fewer(1), delta: 1 },
+      { calamity: "Iconoclasm", effect: "help", text: fewer(1), delta: -1 },
+      { calamity: "Regression", effect: "help", text: "Your marker stays if any other player is further ahead on the A.S.T." }
+    ],
+    standardization: [{ calamity: "Regression", effect: "help", text: "Your marker stays.", delta: -1 }],
+    "syllabic-script": [
+      { calamity: "Superstition", effect: "help", text: fewer(1), delta: -1 },
+      { calamity: "Iconoclasm", effect: "help", text: primary(fewer(1)), role: "primary", delta: -1 }
+    ],
+    "temple-construction": [{ calamity: "Seismic Activity", effect: "help", text: "Your city is reduced instead of destroyed.", role: "primary" }],
+    "the-four-arts": [{ calamity: "Intrigue", effect: "help", text: annexed("fewer") }],
+    "the-great-wall": [{ calamity: "Rebellion", effect: "hurt", text: "Reduce 1 more city, also with 1–3 cities." }],
+    "the-pinnacle-temple": [{ calamity: "Pirate Invasion", effect: "hurt", text: "As the primary victim: 1 more city is replaced.", role: "primary", delta: 1 }],
+    theater: [
+      { calamity: "Rebellion", effect: "help", text: fewer(1) },
+      { calamity: "Splintered Empire", effect: "help", text: annexed("fewer") }
+    ],
+    "treasure-voyages": [{ calamity: "Typhoon", effect: "hurt", text: "Your cities are destroyed instead of reduced." }],
+    "water-conservation": [{ calamity: "Drought", effect: "help", text: "Prevent 5 damage. The cities are still reduced." }]
+  };
 
   // src/shared/calamities.ts
   var plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -234,9 +481,73 @@
   };
 
   // src/civs.ts
-  var LATE_BRONZE_BASIC = new Set([1, 2]);
-  var LATE_BRONZE_EXPERT = new Set([1, 2, 10, 13]);
-  var LATE_START = new Set([5, 7, 13, 18]);
+  var setup = (civNumbers, regionOverrides = {}, note) => ({ civNumbers, regionOverrides, ...note ? { note } : {} });
+  var FE = { mongol: 1.5, majapahit: 3.5, heian: 5.5, daiViet: 7.5, ming: 9.5, srivijaya: 11.5, tang: 13.5, khmer: 15.5, song: 17.5, sulawesi: 19.5, tibet: 21.5 };
+  var ZHANGZHUNG = 20;
+  var NORTH_SCENARIOS = {
+    3: setup([FE.mongol, FE.heian, FE.ming]),
+    4: setup([FE.mongol, FE.heian, FE.ming, FE.song]),
+    5: setup([FE.mongol, FE.heian, FE.ming, FE.song, FE.tang])
+  };
+  var SOUTH_SCENARIOS = {
+    3: setup([FE.daiViet, FE.khmer, FE.srivijaya]),
+    4: setup([FE.daiViet, FE.khmer, FE.srivijaya, FE.majapahit]),
+    5: setup([FE.daiViet, FE.khmer, FE.srivijaya, FE.majapahit, FE.sulawesi])
+  };
+  var FAR_EAST_6 = [FE.ming, FE.song, FE.tang, FE.daiViet, FE.khmer, FE.srivijaya];
+  var FAR_EAST_8 = [...FAR_EAST_6, FE.mongol, FE.majapahit];
+  var FAR_EAST_SCENARIOS = {
+    6: setup(FAR_EAST_6),
+    7: setup([FE.mongol, FE.heian, FE.ming, FE.song, FE.tang, FE.daiViet, FE.khmer]),
+    8: setup(FAR_EAST_8),
+    9: setup([...FAR_EAST_8, FE.heian]),
+    10: setup([...FAR_EAST_8, FE.heian, FE.sulawesi]),
+    11: setup([...FAR_EAST_8, FE.heian, FE.sulawesi, FE.tibet])
+  };
+  var SILK_12 = [ZHANGZHUNG, 10, 4, 18, 16, 8, FE.tang, FE.song, FE.tibet, FE.daiViet, FE.khmer, FE.srivijaya];
+  var SILK_ADDED = [FE.ming, 12, FE.majapahit, 6, FE.mongol, 2, FE.heian, 14];
+  var SILK_22 = [
+    15,
+    9,
+    1,
+    3,
+    17,
+    6,
+    18,
+    ZHANGZHUNG,
+    10,
+    4,
+    16,
+    8,
+    12,
+    2,
+    FE.tang,
+    FE.song,
+    FE.ming,
+    FE.tibet,
+    FE.daiViet,
+    FE.khmer,
+    FE.srivijaya,
+    FE.majapahit
+  ];
+  var SILK_24 = [...SILK_22, 11, 7];
+  var SILK_28 = [...SILK_24, FE.mongol, 14, 5, FE.heian];
+  var SILK_ROAD_SCENARIOS = {
+    ...Object.fromEntries(Array.from({ length: 9 }, (_, i) => [12 + i, setup([...SILK_12, ...SILK_ADDED.slice(0, i)])])),
+    21: setup(SILK_22.filter((n) => n !== FE.majapahit), { 6: "west", 18: "west" }, "Babylon + Parthia → West"),
+    22: setup(SILK_22, { 6: "west", 18: "west" }, "Babylon + Parthia → West"),
+    23: setup([...SILK_22, 14], { 6: "west", 14: "west" }, "Babylon + Nubia → West"),
+    24: setup(SILK_24, { 6: "west" }, "Babylon → West"),
+    25: setup([...SILK_24, FE.mongol], { 6: "west" }, "Babylon → West"),
+    26: setup([...SILK_24, FE.mongol, 14], { 6: "west" }, "Babylon → West"),
+    27: setup([...SILK_24, FE.mongol, 14, 5], { 6: "west" }, "Babylon → West"),
+    28: setup(SILK_28, { 6: "west" }, "Babylon → West"),
+    29: setup([...SILK_28, 13]),
+    30: setup([...SILK_28, 13, FE.sulawesi], { 6: "west", [FE.tibet]: "east" }, "Babylon → West, Tibet → East")
+  };
+  var LATE_BRONZE_BASIC = new Set([1, 2, 3.5, 19.5]);
+  var LATE_BRONZE_EXPERT = new Set([1, 2, 10, 13, 1.5, 3.5, 5.5, 19.5]);
+  var LATE_START = new Set([5, 7, 13, 18, 1.5]);
   var NORMAL_IN_SMALL_GAME = new Set([10, 18]);
 
   // src/shared/advance-picker.ts
@@ -253,40 +564,61 @@
     const rows = ADVANCE_GROUPS.map((g) => `<div class="adv-choice-row adv-${g}">` + `<span class="adv-choice-group">${GROUP_LABEL[g]}</span>` + `<button type="button" class="adv-btn" data-choice-step="-5" data-group="${g}" aria-label="5 less ${GROUP_LABEL[g]}">−</button>` + `<output class="adv-choice-val" data-group="${g}">${values[g] ?? 0}</output>` + `<button type="button" class="adv-btn" data-choice-step="5" data-group="${g}" aria-label="5 more ${GROUP_LABEL[g]}">+</button>` + `</div>`).join("");
     return `<div class="adv-choice" data-choice-for="${card.id}" data-total="${total}">` + `<p class="adv-choice-intro"><strong>${escapeHtml(card.name)}</strong>: choose the colours of ${total} extra credits. You keep them all game.</p>` + rows + `<button type="button" class="btn-submit adv-choice-save"${sum === total ? "" : " disabled"}>Save <span class="adv-choice-sum">${sum}</span> of ${total}</button>` + `</div>`;
   }
+  function renderColourButtons(card, h, draft, round, have) {
+    const n = card.choiceCredits;
+    const name = `<strong>${escapeHtml(card.name)}</strong>`;
+    const giving = card.choiceKind === "give-up" || card.choiceKind === "swap-each-round" && !draft;
+    const from = draft && ADVANCE_GROUPS.find((g) => (draft[g] ?? 0) < (h.choice?.[g] ?? 0));
+    const intro = card.choiceKind === "one-colour" ? `${name}: choose the colour of ${n} extra credits. You keep them all game.` : card.choiceKind === "give-up" ? `${name}: hand in ${n} credits of one colour to get ${n} in each of the four others. Which colour do you hand in?` : card.choiceKind === "each-round" ? `${name}: choose the colour of ${n} credits (${perRoundCreditsLeft(card, h, round) / n} to take).` : giving ? `${name}: you may swap ${n} credits this round. Which colour do you give?` : `${name}: ${n} ${GROUP_LABEL[from]} for ${n} in which colour?`;
+    const buttons = ADVANCE_GROUPS.map((g) => `<button type="button" class="adv-choice-colour adv-${g}" data-choice-colour="${g}"` + `${giving && have[g] < n || g === from ? " disabled" : ""}>${GROUP_LABEL[g]}</button>`).join("");
+    return `<div class="adv-choice" data-choice-for="${card.id}"><p class="adv-choice-intro">${intro}</p>` + `<div class="adv-choice-colours">${buttons}</div>` + (from ? `<button type="button" class="adv-choice-change" data-choice-cancel="${card.id}">Cancel</button>` : "") + `</div>`;
+  }
   var DEFAULT_DIR = { group: "asc", name: "asc", cost: "asc", vp: "asc", value: "desc" };
   var isReversible = (s) => s !== "group" && s !== "value";
-  var groupCards = (g) => ADVANCES.filter((c) => c.groups[0] === g).sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
+  var groupCards = (all, g) => all.filter((c) => c.groups[0] === g).sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
   var priceHtml = (c, price) => price < c.cost ? `<s>${c.cost}</s> <strong class="adv-price">${price}</strong>` : `${c.cost}`;
-  function sections(sort, dir, price) {
+  function sections(all, sort, dir, price) {
     if (sort === "group")
-      return ADVANCE_GROUPS.map((g) => ({ group: g, cards: groupCards(g) }));
+      return ADVANCE_GROUPS.map((g) => ({ group: g, cards: groupCards(all, g) }));
     const byName = (a, b) => a.name.localeCompare(b.name);
     const byPrice = (a, b) => price.get(a.id) - price.get(b.id);
     const byValue = (a, b) => a.vp * price.get(b.id) - b.vp * price.get(a.id);
     const primary = sort === "name" ? byName : sort === "cost" ? byPrice : sort === "vp" ? (a, b) => a.vp - b.vp : byValue;
     const sign = (isReversible(sort) ? dir : DEFAULT_DIR[sort]) === "desc" ? -1 : 1;
-    return [{ cards: [...ADVANCES].sort((a, b) => sign * primary(a, b) || byPrice(a, b) || byName(a, b)) }];
+    return [{ cards: [...all].sort((a, b) => sign * primary(a, b) || byPrice(a, b) || byName(a, b)) }];
   }
   var section = (group, inner) => group ? `<section class="adv-group adv-${group}"><h4>${GROUP_LABEL[group]}</h4>${inner}</section>` : `<section class="adv-group">${inner}</section>`;
   function pickSummary(held, hint) {
     const t = advanceTotals(held.map((h) => h.id));
     return `<p class="adv-pick-summary"><strong>${held.length}</strong> cards · <strong>${t.adv_points}</strong> VP` + ` <span class="adv-pick-tiers">(${t.adv_1vp} × 1 · ${t.adv_3vp} × 3 · ${t.adv_6vp} × 6)</span></p>` + `<p class="adv-pick-hint">${hint}</p>`;
   }
-  function chooserFor(c, h, round, drafts, gm, confirmed = 0) {
-    if (!h || !c.choiceCredits || !(gm || creditChoiceOpen(h, round, confirmed)))
+  function chooserFor(c, h, round, drafts, gm, held, startCredits, confirmed = 0) {
+    if (!h || !c.choiceCredits)
       return "";
+    if (isPerRoundChoice(c)) {
+      const reset = gm && Object.values(h.choice ?? {}).some(Boolean) ? `<button type="button" class="adv-choice-change" data-choice-reset="${c.id}">Clear all picks of ${escapeHtml(c.name)}</button>` : "";
+      return (creditChoiceOpen(h, round) ? renderColourButtons(c, h, drafts.get(c.id), round, colourCredits(held, round, startCredits)) : "") + reset;
+    }
+    if (!(gm || creditChoiceOpen(h, round, confirmed)))
+      return "";
+    if (!h.choice && nothingToGiveUp(c, h.round, held, startCredits))
+      return "";
+    if (c.choiceKind && (!h.choice || drafts.has(c.id))) {
+      return renderColourButtons(c, h, undefined, round, colourCredits(held, h.round, startCredits));
+    }
     if (!h.choice || drafts.has(c.id))
       return renderChooser(c, drafts.get(c.id) ?? h.choice ?? {});
     return `<button type="button" class="adv-choice-change" data-choice-change="${c.id}">Change colours</button>`;
   }
-  function renderAdvancePicker(held, round, { drafts = new Map, confirmed = 0, over = false, startCredits = 0 } = {}) {
+  function renderAdvancePicker(held, round, { drafts = new Map, confirmed = 0, over = false, startCredits = 0, region } = {}) {
+    const all = advancesFor(region);
     const heldById = new Map(held.map((h) => [h.id, h]));
-    const prices = priceList(held, round, startCredits);
-    const groups = sections("group", "asc", prices).map(({ group, cards }) => {
+    const prices = priceList(held, round, startCredits, all);
+    const groups = sections(all, "group", "asc", prices).map(({ group, cards }) => {
       const buttons = cards.map((c) => {
         const h = heldById.get(c.id);
         const cls = `adv-pick adv-${c.groups[0]}${dual(c)}${h ? " adv-held" : ""}`;
-        return `<button type="button" class="${cls}" data-advance="${c.id}" aria-pressed="${!!h}">` + `<span class="adv-pick-name">${escapeHtml(c.name)}</span>` + `<span class="adv-pick-meta">${priceHtml(c, prices.get(c.id))} · ${c.vp} VP${h && h.round === round ? " · <em>new</em>" : ""}</span>` + `</button>` + chooserFor(c, h, round, drafts, true);
+        return `<button type="button" class="${cls}" data-advance="${c.id}" aria-pressed="${!!h}">` + `<span class="adv-pick-name">${escapeHtml(c.name)}</span>` + `<span class="adv-pick-meta">${priceHtml(c, prices.get(c.id))} · ${c.vp} VP${h && h.round === round ? " · <em>new</em>" : ""}</span>` + `</button>` + chooserFor(c, h, round, drafts, true, held, startCredits);
       }).join("");
       return section(group, `<div class="adv-pick-grid">${buttons}</div>`);
     }).join("");
@@ -305,7 +637,7 @@
   var dual = (c) => c.groups[1] ? ` adv-dual adv-2-${c.groups[1]}` : "";
   var CREDITS_FROM = (() => {
     const m = new Map;
-    for (const from of ADVANCES) {
+    for (const from of ADVANCE_BY_ID.values()) {
       for (const [id, n] of Object.entries(from.special))
         m.set(id, [...m.get(id) ?? [], { from, n }]);
     }
@@ -326,6 +658,13 @@
         const id = change.dataset.choiceChange;
         b.drafts.set(id, { ...b.held().find((h) => h.id === id)?.choice ?? {} });
         b.rerender();
+        return;
+      }
+      const reset = target.closest("[data-choice-reset]");
+      if (reset) {
+        const id = reset.dataset.choiceReset;
+        b.drafts.delete(id);
+        await mettPost(`/api/players/${b.playerId()}/advances/${id}/choice`, { choice: {} });
         return;
       }
       if (target.closest(".adv-basket-confirm")) {
@@ -361,6 +700,16 @@
   }
   async function onChooserClick(chooser, target, b) {
     const cardId = chooser.dataset.choiceFor;
+    const colour = target.closest("[data-choice-colour]");
+    if (colour) {
+      await onColourClick(cardId, colour, b);
+      return;
+    }
+    if (target.closest("[data-choice-cancel]")) {
+      b.drafts.delete(cardId);
+      b.rerender();
+      return;
+    }
     const total = Number(chooser.dataset.total);
     const read = () => Object.fromEntries(Array.from(chooser.querySelectorAll(".adv-choice-val")).map((o) => [o.dataset.group, Number(o.textContent)]).filter(([, n]) => n));
     const step = target.closest("[data-choice-step]");
@@ -385,6 +734,23 @@
     const res = await mettPost(`/api/players/${b.playerId()}/advances/${cardId}/choice`, { choice: read() });
     if (!res.ok) {
       save.disabled = false;
+      return;
+    }
+    b.drafts.delete(cardId);
+    b.rerender();
+  }
+  async function onColourClick(cardId, btn, b) {
+    const saved = b.held().find((h) => h.id === cardId)?.choice;
+    const { choice, done } = pickColour(ADVANCE_BY_ID.get(cardId), saved, b.drafts.get(cardId), btn.dataset.choiceColour);
+    if (!done) {
+      b.drafts.set(cardId, choice);
+      b.rerender();
+      return;
+    }
+    btn.disabled = true;
+    const res = await mettPost(`/api/players/${b.playerId()}/advances/${cardId}/choice`, { choice });
+    if (!res.ok) {
+      btn.disabled = false;
       return;
     }
     b.drafts.delete(cardId);
@@ -428,7 +794,7 @@
   }
   function initSetup() {
     const allCivs = window.ALL_CIVS ?? [];
-    let scenarioData = { west: {}, east: {}, combined: {} };
+    let scenarioData = {};
     let currentSelection = [];
     const playerCountSelect = byId("player-count");
     const scenarioToggleRow = byId("scenario-toggle-row");
@@ -439,22 +805,31 @@
     const errorEl = byId("start-error");
     fetch("/api/setup-recommendations").then((r) => r.json()).then((data) => {
       scenarioData = data;
+      offerScenarios();
       applyRecommendation();
     });
     playerCountSelect.addEventListener("change", () => {
-      const n = parseInt(playerCountSelect.value, 10);
-      scenarioToggleRow.style.display = n <= 9 ? "" : "none";
+      offerScenarios();
       applyRecommendation();
     });
-    qsa('input[name="scenario"]').forEach((radio) => {
+    const scenarioRadios = qsa('input[name="scenario"]');
+    scenarioRadios.forEach((radio) => {
       radio.addEventListener("change", () => applyRecommendation());
     });
+    function offerScenarios() {
+      const n = parseInt(playerCountSelect.value, 10);
+      const offered = scenarioRadios.filter((r) => {
+        const has = !!scenarioData[r.value]?.[n];
+        r.closest("label").hidden = !has;
+        return has;
+      });
+      if (offered.length && !offered.some((r) => r.checked))
+        offered[0].checked = true;
+      scenarioToggleRow.style.display = offered.length > 1 ? "" : "none";
+    }
     function getScenario() {
       const n = parseInt(playerCountSelect.value, 10);
-      if (n >= 10)
-        return scenarioData.combined[n] ?? null;
-      const side = checkedValue("scenario", "west") === "east" ? "east" : "west";
-      return scenarioData[side][n] ?? null;
+      return scenarioData[checkedValue("scenario", "")]?.[n] ?? null;
     }
     function applyRecommendation() {
       const rec = getScenario();
@@ -530,7 +905,7 @@
         const n = parseInt(playerCountSelect.value, 10);
         const expert = parseInt(checkedValue("game-mode", "1"), 10);
         const rounds = parseInt(simRoundsSlider?.value ?? "8", 10);
-        const scenario = n <= 9 ? checkedValue("scenario", "west") : "combined";
+        const scenario = checkedValue("scenario", "");
         const res = await mettPost("/api/debug/simulate", { expert, player_count: n, rounds, scenario, delay_ms: 300 });
         if (res.ok)
           location.reload();
@@ -717,7 +1092,8 @@
     const renderGmCards = () => {
       if (!gmPicker || !gmState || !gmDialog?.open)
         return;
-      gmPicker.innerHTML = renderAdvancePicker(gmState.advances[gmPlayer] ?? [], gmState.game.current_round, { drafts: gmDrafts, over: !gmState.game.active, startCredits: startingCredits(gmState.players.length), confirmed: gmState.players.find((p) => p.id === gmPlayer)?.cards_confirmed ?? 0 });
+      const gm = gmState.players.find((p) => p.id === gmPlayer);
+      gmPicker.innerHTML = renderAdvancePicker(gmState.advances[gmPlayer] ?? [], gmState.game.current_round, { drafts: gmDrafts, over: !gmState.game.active, startCredits: startingCredits(gmState.players.length), confirmed: gm?.cards_confirmed ?? 0, region: gm?.region });
     };
     if (gmDialog && gmPicker) {
       bindPicker(gmPicker, {

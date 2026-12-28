@@ -9,12 +9,12 @@
 -- (the single source of truth); never changes at runtime.
 CREATE TABLE IF NOT EXISTS civs (
   id          INTEGER PRIMARY KEY,
-  number      INTEGER NOT NULL UNIQUE,  -- Official civ number 1-18
+  number      INTEGER NOT NULL UNIQUE,  -- Printed civ number 1-20; a Far East "5." is 5.5 (src/civs.ts)
   name        TEXT    NOT NULL UNIQUE,  -- "Egypt"
   slug        TEXT    NOT NULL UNIQUE,  -- "egypt" (URL path)
   color       TEXT    NOT NULL,         -- "#F7E6DE"
   text_color  TEXT    NOT NULL,         -- "black" or "white" (default, based on origin region)
-  def_region  TEXT    NOT NULL          -- "west" or "east" (default region)
+  def_region  TEXT    NOT NULL          -- "west", "east" or "fareast" (default region)
 );
 
 -- One active game (id always 1, reset on new game start)
@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS players (
   adv_1vp              INTEGER NOT NULL DEFAULT 0,  -- count of <100 VP advances
   adv_3vp              INTEGER NOT NULL DEFAULT 0,  -- count of ≥100 VP advances
   adv_6vp              INTEGER NOT NULL DEFAULT 0,  -- count of ≥200 VP advances
-  region               TEXT    NOT NULL,            -- "west" or "east" for this game
+  region               TEXT    NOT NULL,            -- "west", "east" or "fareast" for this game
   rank_order           INTEGER NOT NULL DEFAULT 0,  -- 0=unresolved; nonzero=admin tie-break rank
   late_iron_age_bonus  INTEGER NOT NULL DEFAULT 0,  -- 5 VP A.S.T. bonus: the one empire that reached LIA first, alone
   regressed            INTEGER NOT NULL DEFAULT 0,  -- 1 = admin regressed this player (calamity) this round; red marker on status board, cleared on round advance

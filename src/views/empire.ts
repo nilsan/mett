@@ -9,6 +9,7 @@
  */
 
 import type { TextColor } from '../types.js';
+import { civLabel } from '../civs.js';
 import { escapeHtml } from '../shared/html.js';
 
 export type EmpireCellVariant =
@@ -33,15 +34,17 @@ interface EmpireCellInput {
  * the player name is visible in-cell without a dedicated column.
  */
 function cellBody(p: EmpireCellInput): string {
-  return `<span class="empire-civ"><span class="civ-num">${p.civ_number}</span>${p.civ_name}</span>` +
+  // Zhangzhung is longer than the empire box holds at full size.
+  const long = p.civ_name.length > 9 ? ' empire-civ-long' : '';
+  return `<span class="empire-civ${long}"><span class="civ-num">${civLabel(p.civ_number)}</span>${p.civ_name}</span>` +
     `<span class="empire-player-name">${escapeHtml(p.name)}</span>`;
 }
 
 export function empireCell(p: EmpireCellInput, variant: EmpireCellVariant = 'cell'): string {
   // Every variant is neutral; the empire colour only paints the .civ-num
-  // badge (via --civ / --civ-fg), so a page of 18 empires doesn't shout.
+  // badge (via --civ / --civ-fg), so a page of 18 or more empires doesn't shout.
   const vars = `--civ:${p.civ_color};--civ-fg:${p.civ_text_color}`;
-  const num = `<span class="civ-num">${p.civ_number}</span>`;
+  const num = `<span class="civ-num">${civLabel(p.civ_number)}</span>`;
   switch (variant) {
     case 'cell':
       return `<td class="empire-cell" style="${vars}">${cellBody(p)}</td>`;

@@ -6,7 +6,7 @@
 // Imported by both src/models/ast.ts (server) and src/client/civ.ts (browser).
 
 import { getCivAstProfile } from '../civs.js';
-import type { PlayerRow, AstStatus } from '../types.js';
+import type { PlayerRow, AstStatus, Region } from '../types.js';
 
 export type { AstStatus };
 
@@ -62,6 +62,8 @@ export interface AgeBand {
   cls: string;
   /** Requirement to move onto a square of this age; null = free. */
   req: { expert: AstRequirement | null; basic: AstRequirement | null };
+  /** What the Far East block needs instead, where that differs. */
+  farEast?: { expert: AstRequirement };
 }
 
 export const AGE_TABLE: readonly AgeBand[] = [
@@ -83,8 +85,16 @@ export const AGE_TABLE: readonly AgeBand[] = [
            basic:  { cities: 4, advCount: 2, advTier: 'expensive' } } },
   { name: 'Late Iron Age',     shortName: 'L.I.', levels: [75, 80],        cls: 'age-liron',
     req: { expert: { cities: 6, advCount: 17, advTier: 'cheap', totalVp: 56 },
-           basic:  { cities: 5, advCount: 3, advTier: 'expensive' } } },
+           basic:  { cities: 5, advCount: 3, advTier: 'expensive' } },
+    // Every card under 100: the Far East has 15 of them, West and East 17.
+    farEast: { expert: { cities: 6, advCount: 15, advTier: 'cheap', totalVp: 56 } } },
 ];
+
+/** What an age asks of an empire in `region`, in the mode being played. */
+function ageRequirement(band: AgeBand, expert: boolean, region?: Region): AstRequirement | null {
+  if (expert && region === 'fareast' && band.farEast) return band.farEast.expert;
+  return band.req[expert ? 'expert' : 'basic'];
+}
 
 /** Age bands with their squares trimmed to the mode's board. */
 export function getAgeBands(expert: boolean): AgeBand[] {
@@ -101,10 +111,10 @@ export function ageOfLevel(level: number): AgeBand {
  *  holds the next square. `{ impossible: true }` on the last square; null when
  *  the next square is free. Per-civ overrides are applied in
  *  getAdvanceRequirement, not here. */
-export function requirementFor(level: number, expert: boolean): AstRequirement | null {
+export function requirementFor(level: number, expert: boolean, region?: Region): AstRequirement | null {
   const next = level + 5;
   if (next > maxAstLevel(expert)) return { cities: 0, impossible: true };
-  return ageOfLevel(next).req[expert ? 'expert' : 'basic'];
+  return ageRequirement(ageOfLevel(next), expert, region);
 }
 
 // ─── Requirement labels ───────────────────────────────────────────────────────
@@ -151,17 +161,26 @@ export function describeRequirement(req: AstRequirement | null): string {
 }
 
 /** Tooltip for one A.S.T. board square: its age and what it takes to reach it. */
-export function astNodeTitle(level: number, expert: boolean): string {
+export function astNodeTitle(level: number, expert: boolean, region?: Region): string {
   const band = ageOfLevel(level);
-  return level === 0 ? band.name : `${band.name}: ${describeRequirement(band.req[expert ? 'expert' : 'basic'])}`;
+  return level === 0 ? band.name : `${band.name}: ${describeRequirement(ageRequirement(band, expert, region))}`;
 }
 
-/** Requirement-legend `<li>` items for the A.S.T. board, one per era. Shared by
- *  the status page and the player page so the two never drift. */
-export function reqLegendItems(expert: boolean): string {
+/** Requirement-legend `<li>` items for the status page's A.S.T. board, one per
+ *  era. The Late Iron Age asks for every card under 100, which is 15 in the
+ *  Far East and 17 elsewhere, so a table with both reads "all Adv <100". */
+export function reqLegendItems(expert: boolean, regions: Iterable<Region> = []): string {
+  const blocks = new Set(regions);
+  const [first] = blocks.size === 1 ? blocks : [undefined];
   return AGE_TABLE
     .filter(b => b.cls !== 'age-start')
-    .map(b => `<li><span class="ab-legend-dot ${b.cls}"></span><strong>${b.name}:</strong> ${describeRequirement(b.req[expert ? 'expert' : 'basic'])}</li>`)
+    .map(b => {
+      const req = ageRequirement(b, expert, first);
+      const other = !first && blocks.has('fareast') ? ageRequirement(b, expert, 'fareast') : req;
+      const text = other?.advCount === req?.advCount ? describeRequirement(req)
+        : describeRequirement(req).replace(`${req!.advCount} Adv`, 'all Adv');
+      return `<li><span class="ab-legend-dot ${b.cls}"></span><strong>${b.name}:</strong> ${text}</li>`;
+    })
     .join('');
 }
 
@@ -171,10 +190,10 @@ export interface AgeReqLine { cls: string; name: string; parts: AgeReqPart[]; }
 
 /** Structured per-age requirements, broken into individually checkable parts
  *  so the player page can colour each green (reached) or red (still needed). */
-export function ageRequirements(expert: boolean): AgeReqLine[] {
+export function ageRequirements(expert: boolean, region?: Region): AgeReqLine[] {
   return AGE_TABLE
     .filter(b => b.cls !== 'age-start')
-    .map(b => ({ cls: b.cls, name: b.name, parts: requirementParts(b.req[expert ? 'expert' : 'basic']) }));
+    .map(b => ({ cls: b.cls, name: b.name, parts: requirementParts(ageRequirement(b, expert, region)) }));
 }
 
 /** Render the all-ages requirement legend for the player page, colouring each
@@ -184,12 +203,12 @@ export function ageRequirements(expert: boolean): AgeReqLine[] {
  *  play, so once green they stay green. `cityCount === null` (not yet submitted)
  *  leaves the city part neutral. */
 export function renderAgeRequirementsList(
-  player: Pick<PlayerRow, 'adv_1vp' | 'adv_3vp' | 'adv_6vp' | 'adv_points' | 'wonder'>,
+  player: Pick<PlayerRow, 'adv_1vp' | 'adv_3vp' | 'adv_6vp' | 'adv_points' | 'wonder'> & Partial<Pick<PlayerRow, 'region'>>,
   cityCount: number | null,
   expert: boolean,
 ): string {
   const effCities = cityCount == null ? null : cityCount + (player.wonder ? 1 : 0);
-  return ageRequirements(expert).map(line => {
+  return ageRequirements(expert, player.region).map(line => {
     const dot = `<span class="ab-legend-dot ${line.cls}"></span><strong>${line.name}:</strong>`;
     if (!line.parts.length) {
       return `<li>${dot} <span class="req-part-none">No requirements</span></li>`;
@@ -271,11 +290,11 @@ export function checkRequirement(
 /** Requirement for a given civ to advance from `level`, applying the per-civ
  *  era profile: slow-start civs get extra free Stone Age squares, and in basic
  *  mode civs whose EBA runs to 40 only need 2 cities at 35/40. */
-function civRequirementFor(civNumber: number, level: number, expert: boolean, playerCount?: number): AstRequirement | null {
+function civRequirementFor(civNumber: number, level: number, expert: boolean, playerCount?: number, region?: Region): AstRequirement | null {
   const { stoneEnd, ebaEnd } = getCivAstProfile(civNumber, expert, playerCount);
   if (stoneEnd > 20 && level < stoneEnd) return null;
   if (!expert && (level === 35 || level === 40) && level < ebaEnd) return { cities: 2 };
-  return requirementFor(level, expert);
+  return requirementFor(level, expert, region);
 }
 
 /** Full AST advancement check from `level`, incorporating per-civ era profile overrides. */
@@ -285,7 +304,7 @@ export function meetsAstRequirements(
   cityCount: number,
   expert: boolean,
 ): boolean {
-  return checkRequirement(player, civRequirementFor(player.civ_number, level, expert, player.player_count), cityCount);
+  return checkRequirement(player, civRequirementFor(player.civ_number, level, expert, player.player_count, player.region), cityCount);
 }
 
 /**
@@ -294,10 +313,10 @@ export function meetsAstRequirements(
  * Returns null when there is no requirement; `{ impossible: true }` on the last square.
  */
 export function getAdvanceRequirement(
-  player: Pick<PlayerRow, 'ast_level' | 'civ_number'> & Partial<Pick<PlayerRow, 'player_count'>>,
+  player: Pick<PlayerRow, 'ast_level' | 'civ_number'> & Partial<Pick<PlayerRow, 'player_count' | 'region'>>,
   expert: boolean,
 ): AstRequirement | null {
-  return civRequirementFor(player.civ_number, player.ast_level, expert, player.player_count);
+  return civRequirementFor(player.civ_number, player.ast_level, expert, player.player_count, player.region);
 }
 
 /** Predict next-round AST outcome for a player given their current city count. */

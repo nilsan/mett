@@ -68,8 +68,9 @@ export function lateIronAgeBonusPerBlock(playerCount: number): boolean {
   return playerCount >= 12;
 }
 
-/** Give the 5 VP to a lone first arrival, or in a game with two blocks to
- *  exactly two arrivals from different blocks. */
+/** Give the 5 VP to a lone first arrival, or in a game with several blocks to
+ *  every arrival when no two come from the same block (rulebooks: exactly two
+ *  with 12-20 players, two or three with 21-30). */
 export function checkAndSetLateIronAgeBonus(): void {
   const db = getDb();
   const alreadyGranted = db.query<{ count: number }, []>(
@@ -80,7 +81,7 @@ export function checkAndSetLateIronAgeBonus(): void {
     `SELECT id, region FROM players WHERE ast_level >= ${LIA_THRESHOLD}`
   ).all();
   const playerCount = db.query<{ count: number }, []>('SELECT COUNT(*) AS count FROM players').get()!.count;
-  const oneInEachBlock = atLIA.length === 2 && atLIA[0]!.region !== atLIA[1]!.region
+  const oneInEachBlock = atLIA.length > 1 && new Set(atLIA.map(p => p.region)).size === atLIA.length
     && lateIronAgeBonusPerBlock(playerCount);
   if (atLIA.length === 1 || oneInEachBlock) {
     for (const { id } of atLIA) db.query('UPDATE players SET late_iron_age_bonus=1 WHERE id=?').run(id);

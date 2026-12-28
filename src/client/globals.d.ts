@@ -19,6 +19,6 @@ interface Window {
     name: string;
     color: string;
     text: string;
-    defRegion: 'west' | 'east';
+    defRegion: import('../types.js').Region;
   }>;
 }

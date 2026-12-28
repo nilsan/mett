@@ -4,9 +4,9 @@
 
 // Shared TypeScript interfaces — no project-level imports
 
-/** Map region for the West & East block split. Validated at API boundaries
+/** The map block an empire plays in. Validated at API boundaries
  *  (POST /game/start) so the rest of the codebase can trust the literal type. */
-export type Region = 'west' | 'east';
+export type Region = 'west' | 'east' | 'fareast';
 
 /** Foreground colour against the civ's brand colour. Static reference data. */
 export type TextColor = 'black' | 'white';
@@ -14,7 +14,7 @@ export type TextColor = 'black' | 'white';
 /** Type guard for Region — use at request boundaries before passing user input
  *  to functions whose signature expects Region. */
 export function isRegion(s: unknown): s is Region {
-  return s === 'west' || s === 'east';
+  return s === 'west' || s === 'east' || s === 'fareast';
 }
 
 export interface GameRow {
@@ -49,6 +49,7 @@ export interface PlayerRow {
   /** Empires in this game: with 3-4, some use another A.S.T. row. */
   player_count: number;
   // joined from civs
+  /** Rank order; a Far East number "5." is 5.5 — show it with civLabel (src/civs.ts). */
   civ_number: number;
   civ_name: string;
   civ_slug: string;
@@ -105,7 +106,7 @@ export interface RoundSummary {
   /** Players whose level crossed from <75 to ≥75 this round (entered Late Iron Age). */
   liaArrived: RoundSummaryPlayer[];
   /** Who received the +5 VP LIA bonus this round: a lone first arrival, or
-   *  from 12 players up two first arrivals from different blocks. */
+   *  from 12 players up first arrivals from different blocks. */
   liaBonusGranted: RoundSummaryPlayer[];
   /** Two or more players arrived at LIA in the same round and none got the bonus. */
   liaBonusBlocked: boolean;

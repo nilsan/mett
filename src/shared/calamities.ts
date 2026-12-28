@@ -8,6 +8,9 @@
 // wording printed on the cards (checked card by card against scans of the
 // physical deck, 2026-10-26). Cards not listed have no calamity effect.
 
+import type { Region } from '../types.js';
+import { FAR_EAST_CALAMITIES, FAR_EAST_CARD_CALAMITIES, FAR_EAST_ROLES } from './far-east-calamities.js';
+
 export type CalamityKind = 'minor' | 'non-tradeable' | 'tradeable';
 
 export interface Calamity {
@@ -22,7 +25,7 @@ export interface Calamity {
   alias?: string;
 }
 
-/** Quick Chart order: the minor calamities, then the major ones by stack. */
+/** The West and East blocks' calamities, in Quick Chart order: the minor calamities, then the major ones by stack. */
 export const CALAMITIES: readonly Calamity[] = [
   { name: 'Tempest', stack: 2, kind: 'minor', text: ["Take 2 damage in total from coastal areas of your choice and lose 5 treasury tokens."] },
   { name: 'Squandered Wealth', stack: 3, kind: 'minor', text: ["Lose 10 treasury tokens."] },
@@ -54,9 +57,31 @@ export const CALAMITIES: readonly Calamity[] = [
   { name: 'Piracy', stack: 9, kind: 'tradeable', text: ["The beneficiary selects 2 of your coastal cities, which are replaced by pirate cities. Then you select from 2 other players 1 coastal city each, which are also replaced by pirate cities. The beneficiary may not be selected as a secondary victim."] },
 ];
 
-/** The calamity a card effect names, by name or alias. */
-export function calamityNamed(name: string): Calamity | undefined {
-  return CALAMITIES.find(c => c.name === name || c.alias === name);
+/** The calamities in this block's trade cards. */
+export function calamitiesFor(region: Region | undefined): readonly Calamity[] {
+  return region === 'fareast' ? FAR_EAST_CALAMITIES : CALAMITIES;
+}
+
+/** The calamity a card effect names in a block's set, by name or alias. */
+export function calamityNamed(name: string, region?: Region): Calamity | undefined {
+  return calamitiesFor(region).find(c => c.name === name || c.alias === name);
+}
+
+/** Whether a card effect is about this calamity: by name or alias, so in a
+ *  game with several blocks a card also works on another block's calamity of
+ *  the same name. */
+export function affects(e: CalamityEffect, cal: Calamity): boolean {
+  return e.calamity === cal.name || e.calamity === cal.alias;
+}
+
+/** Who suffers what in this calamity. Both sets have, say, an Epidemic. */
+export function rolesOf(cal: Calamity): CalamityRoles | undefined {
+  return (FAR_EAST_CALAMITIES.includes(cal) ? FAR_EAST_ROLES : CALAMITY_ROLES)[cal.name];
+}
+
+/** What a card, of any block, does to its holder during calamities. */
+export function cardCalamities(id: string): readonly CalamityEffect[] {
+  return CARD_CALAMITIES[id] ?? FAR_EAST_CARD_CALAMITIES[id] ?? [];
 }
 
 // ─── Who suffers what (rulebook ch. 8, Card-Specific Rules: Calamities) ─────
@@ -184,15 +209,15 @@ export interface RoleResult {
 }
 
 export function roleResult(cal: Calamity, role: 'primary' | 'secondary', heldIds: Iterable<string>): RoleResult | null {
-  const roles = CALAMITY_ROLES[cal.name];
+  const roles = rolesOf(cal);
   const outcome = roles?.[role];
   if (!outcome) return null;
   const changes: RoleResult['changes'] = [];
   const notes: RoleResult['notes'] = [];
   let immune: string | undefined;
   for (const id of new Set(heldIds)) {
-    for (const e of CARD_CALAMITIES[id] ?? []) {
-      if (calamityNamed(e.calamity) !== cal) continue;
+    for (const e of cardCalamities(id)) {
+      if (!affects(e, cal)) continue;
       if (role === 'secondary' && e.noSecondary) immune = id;
       if (e.role && e.role !== role) continue;
       if (e.delta !== undefined && outcome.n !== undefined) changes.push({ card: id, delta: e.delta, effect: e.effect });
@@ -205,9 +230,9 @@ export function roleResult(cal: Calamity, role: 'primary' | 'secondary', heldIds
   return { text: outcome.say(n), base: outcome.n, changes, notes, ...(immune ? { immune } : {}) };
 }
 
-/** Minor calamities are shuffled into the trade cards only with 9, 10-11 and
- *  15-18 players (rulebook ch. 4 and the 10-18 player scenario); with 3-8 and
- *  12-14 players they stay in the box. */
+/** Minor calamities are shuffled into the trade cards only with 9-11 and 15 or
+ *  more players (rulebook ch. 4, the 10-18 player scenario, and the Far East
+ *  and Silk Road rulebooks); with 3-8 and 12-14 players they stay in the box. */
 export function minorCalamitiesInPlay(playerCount: number): boolean {
   return playerCount === 9 || playerCount === 10 || playerCount === 11 || playerCount >= 15;
 }
