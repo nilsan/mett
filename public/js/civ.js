@@ -1455,8 +1455,10 @@
       mixed,
       chooser: (c, h) => chooserFor(c, h, round, drafts, false, held, startCredits, confirmed)
     }) : "";
+    const fresh = held.filter((h) => h.round === round);
+    const onlyFree = fresh.length === 1 && fresh[0].free ? ADVANCE_BY_ID.get(fresh[0].id)?.name : undefined;
     const freeLeft = canBuy && !done && !!freeCard?.open && !held.some((h) => h.free && h.round === round) && !!freeCardChoices(held, round, region).length;
-    return pickSummary(held, over ? "The game is over. Check that your cards are right; the GM can correct them. Tap a card to read it." : done ? "Your cards for this round are confirmed; ask the GM if one needs correcting. Tap a card to read it." : canBuy ? `Tap Buy on the cards you buy this round, then Confirm. Prices include ${startCredits ? `your starting credits (${startCredits} in every colour) and ` : ""}credits from cards bought in earlier rounds. Tap a card to read it.` : "Cards are bought after calamities are resolved. Tap a card to read it.") + free + list + (over ? "" : basket(held, round, startCredits, done ? { done: "✓ Confirmed" } : canBuy ? { buttons: `<button type="button" class="adv-basket-confirm"${freeLeft ? " data-free-left" : ""}>Confirm</button>${CLEAR}` } : {}));
+    return pickSummary(held, over ? "The game is over. Check that your cards are right; the GM can correct them. Tap a card to read it." : done ? "Your cards for this round are confirmed; ask the GM if one needs correcting. Tap a card to read it." : canBuy ? `Tap Buy on the cards you buy this round, then Confirm. Prices include ${startCredits ? `your starting credits (${startCredits} in every colour) and ` : ""}credits from cards bought in earlier rounds. Tap a card to read it.` : "Cards are bought after calamities are resolved. Tap a card to read it.") + free + list + (over ? "" : basket(held, round, startCredits, done ? { done: "✓ Confirmed" } : canBuy ? { buttons: `<button type="button" class="adv-basket-confirm"${freeLeft ? " data-free-left" : ""}${onlyFree ? ` data-only-free="${escapeHtml(onlyFree)}"` : ""}>Confirm</button>${CLEAR}` } : {}));
   }
   var CLEAR = `<button type="button" class="adv-basket-clear">Clear</button>`;
   function basket(held, round, startCredits, { buttons = "", done }) {
@@ -1466,7 +1468,7 @@
     const cost = purchaseCost(held, round, startCredits).total;
     const vp = fresh.reduce((sum, h) => sum + ADVANCE_BY_ID.get(h.id).vp, 0);
     const names = fresh.map((h) => ADVANCE_BY_ID.get(h.id)).map((c) => `<span class="adv-basket-card adv-${c.groups[0]}">${escapeHtml(c.name)}</span>${held.some((h) => h.free && h.id === c.id) ? " (free)" : ""}`).join(" · ");
-    return `<div class="adv-basket" role="status"><div class="adv-basket-text">` + (fresh.length ? `<p>${done ? "Bought" : "Buying"} this round: <strong>${fresh.length}</strong> ${fresh.length === 1 ? "card" : "cards"}` + ` · <strong class="adv-basket-cost">${cost}</strong> · <span class="adv-basket-vp">+${vp} VP</span></p>` + `<p class="adv-basket-names">${names}</p>` : "<p>No cards bought this round</p>") + `</div>` + (done ? `<p class="adv-basket-done">${done}</p>` : "") + (buttons ? `<div class="adv-basket-buttons">${buttons}</div>` : "") + `</div>`;
+    return `<div class="adv-basket" role="status"><div class="adv-basket-text">` + (fresh.length ? `<p>${done ? "Bought" : "Buying"} this round: <strong>${fresh.length}</strong> ${fresh.length === 1 ? "card" : "cards"}` + ` · <strong class="adv-basket-cost">${cost}</strong> · <span class="adv-basket-vp">+${vp} VP</span></p>` + `<p class="adv-basket-names">${names}</p>` + (!done && fresh.every((h) => h.free) ? "<p>Buying more cards? Pick them before you confirm.</p>" : "") : "<p>No cards bought this round</p>") + `</div>` + (done ? `<p class="adv-basket-done">${done}</p>` : "") + (buttons ? `<div class="adv-basket-buttons">${buttons}</div>` : "") + `</div>`;
   }
   function nextAgeCardRequirement({ level, civNumber, expert, playerCount, region }) {
     const here = civAgeOfLevel(civNumber, level, expert, playerCount);
@@ -1559,7 +1561,10 @@
         const left = "freeLeft" in confirmBtn.dataset ? `You have not taken your free card from Primal Philosophy.
 
 ` : "";
-        if (!confirm(left + "Confirm this round’s cards? After this only the GM can change them."))
+        const { onlyFree } = confirmBtn.dataset;
+        if (!confirm(onlyFree ? `Take only your free card, ${onlyFree}, and buy nothing else this round?
+
+Confirming ends your buying for this round. To buy more cards, cancel and pick them first.` : left + "Confirm this round’s cards? After this only the GM can change them."))
           return;
         await mettPost(`/api/players/${b.playerId()}/advances/confirm`, { confirm: true });
         return;

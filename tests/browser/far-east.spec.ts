@@ -96,6 +96,12 @@ test('Primal Philosophy: take a free card, see the prices drop, change your mind
   await expect(box).toContainText('Shamanism is your free card');
   await expect(page.locator('.adv-basket-cost')).toHaveText('0');
   await expect(price).not.toHaveText(before!);
+  // Confirming with nothing but the free card asks whether that is all.
+  let only = '';
+  page.once('dialog', d => { only = d.message(); void d.dismiss(); });
+  await page.locator('.adv-basket-confirm').click();
+  expect(only).toContain('Take only your free card, Shamanism, and buy nothing else');
+  await expect(page.locator('.adv-basket-confirm')).toBeVisible(); // cancelled: still open
   await box.locator('[data-free-card=""]').click();
   await expect(price).toHaveText(before!);
   await expect(box.locator('[data-free-card="shamanism"]')).toBeVisible();

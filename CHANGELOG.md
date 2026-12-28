@@ -2,6 +2,11 @@
 
 All notable changes to me[tt]. Versions follow [semantic versioning](DEV.md#versioning): **major** = upgrading needs manual work or breaks bookmarks/config; **minor** = new features, visible changes, database migrations; **patch** = fixes. Docker images are tagged with each version (`1.5.0`, `1.5`, `1`).
 
+## 2.1.0-beta.4 — 2026-12-29
+
+### Changed
+- With only Primal Philosophy's free card picked, Confirm asks whether the player really buys nothing else, as it ends their buying for the round. The bar at the bottom says so too.
+
 ## 2.1.0-beta.3 — 2026-12-29
 
 ### Added

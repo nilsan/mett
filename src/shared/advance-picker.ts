@@ -264,6 +264,9 @@ export function renderCardList(held: readonly HeldAdvance[], round: number,
   }).join('');
   const free = freeCard && !over ? freeCardPanel(held, round, freeCard, { canBuy, done, region, mixed,
     chooser: (c, h) => chooserFor(c, h, round, drafts, false, held, startCredits, confirmed) }) : '';
+  // Confirm locks the purchases too, so a player with nothing but the free card is asked first.
+  const fresh = held.filter(h => h.round === round);
+  const onlyFree = fresh.length === 1 && fresh[0]!.free ? ADVANCE_BY_ID.get(fresh[0]!.id)?.name : undefined;
   const freeLeft = canBuy && !done && !!freeCard?.open && !held.some(h => h.free && h.round === round) && !!freeCardChoices(held, round, region).length;
   return pickSummary(held, over
     ? 'The game is over. Check that your cards are right; the GM can correct them. Tap a card to read it.'
@@ -273,7 +276,7 @@ export function renderCardList(held: readonly HeldAdvance[], round: number,
     ? `Tap Buy on the cards you buy this round, then Confirm. Prices include ${startCredits ? `your starting credits (${startCredits} in every colour) and ` : ''}credits from cards bought in earlier rounds. Tap a card to read it.`
     : 'Cards are bought after calamities are resolved. Tap a card to read it.')
     + free + list + (over ? '' : basket(held, round, startCredits, done ? { done: '✓ Confirmed' }
-      : canBuy ? { buttons: `<button type="button" class="adv-basket-confirm"${freeLeft ? ' data-free-left' : ''}>Confirm</button>${CLEAR}` } : {}));
+      : canBuy ? { buttons: `<button type="button" class="adv-basket-confirm"${freeLeft ? ' data-free-left' : ''}${onlyFree ? ` data-only-free="${escapeHtml(onlyFree)}"` : ''}>Confirm</button>${CLEAR}` } : {}));
 }
 
 const CLEAR = `<button type="button" class="adv-basket-clear">Clear</button>`;
@@ -295,6 +298,7 @@ function basket(held: readonly HeldAdvance[], round: number, startCredits: numbe
       ? `<p>${done ? 'Bought' : 'Buying'} this round: <strong>${fresh.length}</strong> ${fresh.length === 1 ? 'card' : 'cards'}`
         + ` · <strong class="adv-basket-cost">${cost}</strong> · <span class="adv-basket-vp">+${vp} VP</span></p>`
         + `<p class="adv-basket-names">${names}</p>`
+        + (!done && fresh.every(h => h.free) ? '<p>Buying more cards? Pick them before you confirm.</p>' : '')
       : '<p>No cards bought this round</p>')
     + `</div>`
     + (done ? `<p class="adv-basket-done">${done}</p>` : '')

@@ -633,7 +633,7 @@
     const cost = purchaseCost(held, round, startCredits).total;
     const vp = fresh.reduce((sum, h) => sum + ADVANCE_BY_ID.get(h.id).vp, 0);
     const names = fresh.map((h) => ADVANCE_BY_ID.get(h.id)).map((c) => `<span class="adv-basket-card adv-${c.groups[0]}">${escapeHtml(c.name)}</span>${held.some((h) => h.free && h.id === c.id) ? " (free)" : ""}`).join(" · ");
-    return `<div class="adv-basket" role="status"><div class="adv-basket-text">` + (fresh.length ? `<p>${done ? "Bought" : "Buying"} this round: <strong>${fresh.length}</strong> ${fresh.length === 1 ? "card" : "cards"}` + ` · <strong class="adv-basket-cost">${cost}</strong> · <span class="adv-basket-vp">+${vp} VP</span></p>` + `<p class="adv-basket-names">${names}</p>` : "<p>No cards bought this round</p>") + `</div>` + (done ? `<p class="adv-basket-done">${done}</p>` : "") + (buttons ? `<div class="adv-basket-buttons">${buttons}</div>` : "") + `</div>`;
+    return `<div class="adv-basket" role="status"><div class="adv-basket-text">` + (fresh.length ? `<p>${done ? "Bought" : "Buying"} this round: <strong>${fresh.length}</strong> ${fresh.length === 1 ? "card" : "cards"}` + ` · <strong class="adv-basket-cost">${cost}</strong> · <span class="adv-basket-vp">+${vp} VP</span></p>` + `<p class="adv-basket-names">${names}</p>` + (!done && fresh.every((h) => h.free) ? "<p>Buying more cards? Pick them before you confirm.</p>" : "") : "<p>No cards bought this round</p>") + `</div>` + (done ? `<p class="adv-basket-done">${done}</p>` : "") + (buttons ? `<div class="adv-basket-buttons">${buttons}</div>` : "") + `</div>`;
   }
   var dual = (c) => c.groups[1] ? ` adv-dual adv-2-${c.groups[1]}` : "";
   var CREDITS_FROM = (() => {
@@ -681,7 +681,10 @@
         const left = "freeLeft" in confirmBtn.dataset ? `You have not taken your free card from Primal Philosophy.
 
 ` : "";
-        if (!confirm(left + "Confirm this round’s cards? After this only the GM can change them."))
+        const { onlyFree } = confirmBtn.dataset;
+        if (!confirm(onlyFree ? `Take only your free card, ${onlyFree}, and buy nothing else this round?
+
+Confirming ends your buying for this round. To buy more cards, cancel and pick them first.` : left + "Confirm this round’s cards? After this only the GM can change them."))
           return;
         await mettPost(`/api/players/${b.playerId()}/advances/confirm`, { confirm: true });
         return;

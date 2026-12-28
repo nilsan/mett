@@ -56,7 +56,10 @@ export function bindPicker(picker: HTMLElement, b: PickerBinding): void {
     if (confirmBtn) {
       // Done buying: the purchase locks now, not when the GM ends the round.
       const left = 'freeLeft' in confirmBtn.dataset ? 'You have not taken your free card from Primal Philosophy.\n\n' : '';
-      if (!confirm(left + 'Confirm this round’s cards? After this only the GM can change them.')) return;
+      const { onlyFree } = confirmBtn.dataset;
+      if (!confirm(onlyFree
+        ? `Take only your free card, ${onlyFree}, and buy nothing else this round?\n\nConfirming ends your buying for this round. To buy more cards, cancel and pick them first.`
+        : left + 'Confirm this round’s cards? After this only the GM can change them.')) return;
       await mettPost(`/api/players/${b.playerId()}/advances/confirm`, { confirm: true });
       return;
     }

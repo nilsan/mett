@@ -311,6 +311,11 @@ describe('Primal Philosophy’s free card', () => {
     expect(taken).toContain('is your free card');
     expect(taken.match(/data-choice-for="literature"/g)).toHaveLength(1);
     expect(taken).not.toContain('data-free-left');
+    expect(taken).toContain('data-only-free="Literature"');
+    expect(taken).toContain('Pick them before you confirm');
+    const more = html([primal, { id: 'literature', round: 2, free: true }, { id: 'feudalism', round: 2 }]);
+    expect(more).not.toContain('data-only-free');
+    expect(more).not.toContain('Pick them before you confirm');
     expect(html([primal, { id: 'feudalism', round: 2 }])).toContain('data-free-left');
     const none = html([primal], { freeCard: { open: false, mine: 1, rivals: [{ name: 'Ming', count: 1 }] } });
     expect(none).toContain('You have 1; Ming has 1.');
