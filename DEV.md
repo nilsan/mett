@@ -35,6 +35,7 @@ mett/
 │   │   ├── ast-pure.ts     AGE_TABLE, the single source of A.S.T. rules, and helpers
 │   │   ├── advances.ts     The 51 advance cards, prices after credits, buying rules
 │   │   ├── advance-text.ts, advance-picker.ts    Card texts; the Cards tab and the GM's card dialog
+│   │   ├── events.ts                             The Pirate Incursion reminder
 │   │   ├── calamities.ts, calamity-panel.ts      Calamities, what cards change, the Calamities tab
 │   │   ├── civ-summary.ts  The player page's summary line
 │   │   ├── scoring.ts      Totals, tie-breaks, move order

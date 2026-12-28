@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import type { FullState, CensusRow, PlayerRow } from '../db.js';
+import { renderPhaseSteps, roundPhase } from './phases.js';
+import { renderPirateOrder } from '../shared/events.js';
 import type { CivRefRow, RoundSummary, RoundSummaryPlayer } from '../db.js';
 import { playerTotalVp, compareScores, makeScoreEntry, computeTieGroupMeta } from '../models/game.js';
 import { empireCell } from './empire.js';
@@ -362,14 +364,7 @@ function renderActiveAdmin(state: FullState, allCivs: CivRefRow[], query = '', p
   const citiesCount = census.filter(c => c.city_count != null).length;
   const allCitiesReady = n > 0 && citiesCount === n;
 
-  // Three player-input phases, mirrored from the status strip:
-  //   0 Census  ·  1 Pre-Trade (first city count)  ·  2 Post-Calamity (recount)
-  const adminPhase = !revealed ? 0 : !citiesPhase ? 1 : 2;
-  const PHASE_NAMES = ['Census', 'Trade', 'Calamities'];
-  const phaseSteps = PHASE_NAMES.map((name, i) => {
-    const cls = i < adminPhase ? 'phase-done' : i === adminPhase ? 'phase-active' : 'phase-future';
-    return `<li class="phase-step ${cls}">${name}</li>`;
-  }).join('<li class="phase-sep" aria-hidden="true">›</li>');
+  const adminPhase = roundPhase(game);
   // Progress + the single "next" action for the current phase.
   const phaseProgressLabel = adminPhase === 0 ? 'Census' : adminPhase === 1 ? 'Cities (pre-trade)' : 'Cities (post-calamity)';
   const phaseProgressCount = adminPhase === 0 ? censusCount : citiesCount;
@@ -382,7 +377,7 @@ function renderActiveAdmin(state: FullState, allCivs: CivRefRow[], query = '', p
     ? 'Empires submit population; the move order reveals automatically once all are in.'
     : adminPhase === 1
       ? 'Empires submit pre-trade city count (this opens the trade table). Click when trading is done.'
-      : 'Empires re-enter city count after calamities. Click to resolve advances and start the next round.';
+      : 'Empires re-enter city count after special abilities and the city support check, then buy advances. Click when all counts are in and everyone has finished buying.';
 
   const censusByPlayer = new Map(census.map(c => [c.player_id, c]));
   const prevCensusByPlayer = new Map(prevCensus.map(c => [c.player_id, c]));
@@ -465,7 +460,8 @@ function renderActiveAdmin(state: FullState, allCivs: CivRefRow[], query = '', p
   ${isFinalRound ? '<div class="final-round-banner">⚑ Final Round — clicking End Game will close the game and reveal final scores.</div>' : ''}
 
   <section class="admin-section round-section" data-phase="${adminPhase}">
-    <ol class="phase-steps admin-phase-steps" aria-label="Round phase">${phaseSteps}</ol>
+    ${renderPhaseSteps(adminPhase, 'Round phase', 'admin-phase-steps')}
+    ${renderPirateOrder(state)}
     <div class="round-controls">
       <span class="round-phase-progress">${phaseProgressLabel} <span id="round-progress-count">${phaseProgressCount}/${n}</span> submitted</span>
       ${phaseButton}

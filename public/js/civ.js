@@ -462,6 +462,9 @@
     "universal-doctrine"
   ];
   var hasSpecialAbility = (id) => SPECIAL_ABILITY_IDS.includes(id) || FAR_EAST_SPECIAL_ABILITY_IDS.includes(id);
+  function cardsInEffect(held, game) {
+    return held.filter((h) => !game.active || h.round < game.current_round).map((h) => h.id);
+  }
   var added = (choice = {}) => Object.values(choice).reduce((sum, n) => sum + Math.max(0, n), 0);
   var isPerRoundChoice = (card) => card.choiceKind === "each-round" || card.choiceKind === "swap-each-round";
   function perRoundCreditsLeft(card, held, round) {
@@ -1650,6 +1653,35 @@
     return `<div class="civ-summary" id="civ-summary">` + `<span class="civ-sum-item">A.S.T. <strong>${player.ast_level === 0 ? "S" : player.ast_level}</strong></span>` + `<span class="civ-sum-item"><strong>${totalVp}</strong> VP</span>` + `</div>`;
   }
 
+  // src/shared/events.ts
+  var PIRATE_INCURSION_ROUND = 6;
+  function pirateIncursion({ game, players, prevCensus }) {
+    if (!game.active || game.census_revealed || game.current_round !== PIRATE_INCURSION_ROUND)
+      return null;
+    const far = players.filter((p) => p.region === "fareast");
+    if (!far.length)
+      return null;
+    const census = new Map(prevCensus.map((c) => [c.player_id, c.population]));
+    const pop = (p) => census.get(p.id) ?? null;
+    const order = far.some((p) => pop(p) === null) ? null : [...far].sort((a, b) => pop(a) - pop(b) || b.civ_number - a.civ_number);
+    return { order, mixed: mixesCardSets(players.map((p) => p.region)) };
+  }
+  var ORDER_RULE = `Lowest census from round ${PIRATE_INCURSION_ROUND - 1} first`;
+  function renderPirateNote(state, playerId) {
+    const event = pirateIncursion(state);
+    if (!event)
+      return "";
+    const me = state.players.find((p) => p.id === playerId);
+    const section = (body) => `<section class="civ-section event-note"><h3>Pirate Incursion</h3>${body}</section>`;
+    const rule = "Move one pirate ship 1 step, to a coast where a player has tokens or a city. If none can, to a coast without. Each ship moves only once.";
+    if (me?.region !== "fareast") {
+      return section(`<p>Only with the Pirate Ships Expansion do you take part. ${ORDER_RULE}. ${rule}</p>`);
+    }
+    const i = event.order?.findIndex((p) => p.id === playerId) ?? -1;
+    const turn = i < 0 ? `${ORDER_RULE}.` : `You are <strong>${i + 1}${ordinal(i + 1)}</strong> of ${event.order.length}${i > 0 ? `, after ${escapeHtml(event.order[i - 1].civ_name)}` : ""}.`;
+    return section(`<p>${turn} ${rule}</p><small>Before the census. ${i < 0 ? "" : `${ORDER_RULE}.`}${event.mixed ? " With the Pirate Ships Expansion, West and East take part too." : ""}</small>`);
+  }
+
   // src/shared/calamity-panel.ts
   var KIND_LABEL = {
     minor: "Tradeable",
@@ -1870,6 +1902,9 @@
       const roundEl = document.getElementById("census-round");
       if (roundEl)
         roundEl.textContent = String(game.current_round);
+      const eventNote = document.getElementById("event-note");
+      if (eventNote)
+        eventNote.innerHTML = renderPirateNote(state, playerId);
       syncSummary(player, census, game);
       syncCensus(player, census, submitted, revealed, citiesPhase, state);
       syncCity(census, cityCountSubmitted, citiesPhase, revealed);
@@ -1877,7 +1912,7 @@
       const overview = document.getElementById("adv-overview");
       if (overview)
         overview.innerHTML = renderCardOverview(state.advances[playerId] ?? [], game.current_round, !game.active ? undefined : { level: player.ast_level, civNumber: player.civ_number, expert, playerCount: player.player_count, region: player.region }, startingCredits(player.player_count));
-      syncCalamities((state.advances[playerId] ?? []).map((h) => h.id), player, state.players);
+      syncCalamities(cardsInEffect(state.advances[playerId] ?? [], game), player, state.players);
       syncAst(player, census, game, state, expert);
     }, syncCalamities = function(heldIds, player, players) {
       rerenderKeepingOpen("cal-ref", "calamity", (open) => renderCalamityReference(heldIds, players.length, open, player.region, players.map((p) => p.region)));
@@ -1983,7 +2018,7 @@
     }, syncCity = function(census, submitted, citiesPhase, revealed) {
       const phaseEl = document.querySelector(".phase-hint");
       if (phaseEl) {
-        phaseEl.textContent = citiesPhase ? "Enter city count after calamities resolve. This is the count used for A.S.T. progression." : "Enter city count before buying trade cards. You will re‑enter after calamities resolve.";
+        phaseEl.textContent = citiesPhase ? "Enter your cities after special abilities and the city support check. This count decides your A.S.T. move." : "Enter city count before buying trade cards. You will re‑enter after calamities resolve.";
       }
       const phaseBadge = document.querySelector(".phase-badge");
       if (phaseBadge) {

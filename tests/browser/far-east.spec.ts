@@ -108,3 +108,38 @@ test('Primal Philosophy: take a free card, see the prices drop, change your mind
   await page.locator('.adv-basket-confirm').click();
   expect(asked).toContain('not taken your free card');
 });
+
+test('Pirate Incursion: everyone is told in round 6, until the census is revealed', async ({ page, request }) => {
+  await request.post('/api/debug/simulate', { data: { expert: 1, player_count: 11, rounds: 5, scenario: 'fareast', seed: 1 } });
+  await adminLogin(page.context().request);
+  const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.goto('/admin');
+  const order = (await page.locator('p.event-line').textContent())!.match(/order: (.*)\./)![1]!.split(', ');
+  expect(order).toHaveLength(11);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/');
+  await expect(page.locator('.event-line')).toContainText('Pirate Incursion');
+  // One line at 1080p: the board has no room to grow.
+  expect((await page.locator('.phase-strip').boundingBox())!.height).toBeLessThan(40);
+  await page.setViewportSize({ width: 412, height: 915 });
+  await fits();
+  await page.goto('/ming');
+  const note = page.locator('.event-note');
+  const pos = order.indexOf('Ming') + 1;
+  await expect(note).toContainText(new RegExp(`You are ${pos}(st|nd|rd|th) of 11`));
+  await fits();
+  await request.post('/api/debug/census', { data: { seed: 1 } });
+  await expect(note).toHaveCount(0); // live, without a reload
+  await page.goto('/');
+  await expect(page.locator('.event-line')).toHaveCount(0);
+});
+
+test('a card bought this round changes the Calamities tab from the next round', async ({ page, request }) => {
+  await buyingPhase(request, ['spiritual-guidance']);
+  await page.goto('/tang#calamities');
+  await expect(page.locator('.cal-ref-item').first()).toBeVisible();
+  await expect(page.locator('#cal-ref .cal-held')).toHaveCount(0);
+  await request.post('/api/debug/cities', { data: { seed: 1 } });
+  await request.post('/api/game/round/next', { data: {} });
+  await expect(page.locator('#cal-ref .cal-held')).not.toHaveCount(0);
+});

@@ -7,9 +7,10 @@ import { civLabel, getCivAstProfile } from '../civs.js';
 import { BLOCK_LABEL, mixesCardSets } from '../shared/blocks.js';
 import { escapeHtml } from '../shared/html.js';
 import { SUPPORT_LINE } from './layout.js';
-import { cheapCardCount, freeCardOffer, startingCredits } from '../shared/advances.js';
+import { cardsInEffect, cheapCardCount, freeCardOffer, startingCredits } from '../shared/advances.js';
 import { CARD_SORTS, renderCardList, renderCardOverview, renderSortButton } from '../shared/advance-picker.js';
 import { renderCivSummary } from '../shared/civ-summary.js';
+import { renderPirateNote } from '../shared/events.js';
 import { renderCalamityReference } from '../shared/calamity-panel.js';
 import { sortCensusOrder, playerTotalVp, compareScores, sameScoreGroup, makeScoreEntry } from '../models/game.js';
 import pkg from '../../package.json' with { type: 'json' };
@@ -220,7 +221,8 @@ export function renderCivFragment(
       <h3>Final result</h3>
       <p>The game is over. Check your cards and score on the other tabs; the GM can correct a mistake.</p>
       <p>Cities: <strong>${census?.city_count ?? 0}</strong></p>
-    </section>` : `<section class="civ-section">
+    </section>` : `<div id="event-note">${renderPirateNote(state, player.id)}</div>
+    <section class="civ-section">
       <h3>Round <span id="census-round">${game.current_round}</span> Census</h3>
       <div class="census-form" id="census-form">
         ${submitted
@@ -248,7 +250,7 @@ export function renderCivFragment(
 
     <section class="civ-section">
       <h3>Cities <span class="phase-badge">${game.cities_phase === 1 ? 'Phase 2 of 2 — post-calamity' : 'Phase 1 of 2 — pre-trade'}</span></h3>
-      <p class="phase-hint">${game.cities_phase === 1 ? 'Enter city count after calamities resolve. This is the count used for A.S.T. progression.' : 'Enter city count before buying trade cards. You will re&#8209;enter after calamities resolve.'}</p>
+      <p class="phase-hint">${game.cities_phase === 1 ? 'Enter your cities after special abilities and the city support check. This count decides your A.S.T. move.' : 'Enter city count before buying trade cards. You will re&#8209;enter after calamities resolve.'}</p>
       <div class="census-form">
         ${cityCountSubmitted
           ? `<p class="census-submitted">✓ Cities: <strong>${census!.city_count}</strong></p>`
@@ -337,7 +339,7 @@ export function renderCivFragment(
   <div class="civ-panel" id="tab-calamities" role="tabpanel" aria-labelledby="tab-btn-calamities" hidden>
     <section class="civ-section cal-panel">
       <h3>All calamities</h3>
-      <div id="cal-ref">${renderCalamityReference((state.advances[player.id] ?? []).map(h => h.id), state.players.length, undefined, player.region, state.players.map(p => p.region))}</div>
+      <div id="cal-ref">${renderCalamityReference(cardsInEffect(state.advances[player.id] ?? [], game), state.players.length, undefined, player.region, state.players.map(p => p.region))}</div>
     </section>
     ${SUPPORT_LINE}
   </div><!-- #tab-calamities -->

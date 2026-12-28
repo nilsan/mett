@@ -270,6 +270,7 @@ describe('status page: special-dim rendering in AST order', () => {
         { civ_id: 2, name: 'Beta',  region: 'west' },
       ]},
       ADMIN);
+    db.exec('UPDATE game SET current_round=2'); // the GM's cards then date to round 1
   });
 
   async function getStatusHtml(): Promise<string> {
@@ -278,13 +279,21 @@ describe('status page: special-dim rendering in AST order', () => {
   }
 
   it('dims non-special players in AST order whenever any player holds special ability', async () => {
-    // Player 1 holds a special-ability card; player 2 does not — dim is phase-independent
+    // Player 1 holds a special-ability card; player 2 does not
     await jsonReq(app, 'POST', '/api/players/1/advances', { ids: ['monotheism'] }, ADMIN);
 
     const html = await getStatusHtml();
     // Exactly 1 row should carry the dim class (player 2)
     const dims = html.match(/class="[^"]*special-dim[^"]*"/g) ?? [];
     expect(dims.length).toBe(1);
+  });
+
+  it('a special-ability card bought this round does not count until the next', async () => {
+    db.exec('UPDATE game SET cities_phase=1');
+    await jsonReq(app, 'POST', '/api/players/1/advances', { ids: ['monotheism'] }, ADMIN);
+    expect(await getStatusHtml()).not.toContain('special-dim');
+    db.exec('UPDATE game SET current_round=3, cities_phase=0');
+    expect(await getStatusHtml()).toContain('special-dim');
   });
 
   it('does not dim any players when no player has special ability', async () => {

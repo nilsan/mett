@@ -29,7 +29,7 @@ The rulebook's turn has more phases than me[tt] needs. me[tt] follows the ones t
    Players can mark "units moved", so neighbours on the board can see who is done.
 3. **Cities and trade cards.** Each player enters their city count (possible once the census is revealed). The board shows each empire's trade-card draw: one stack per city, plus one extra card for the holder of the **Wonder of the World**. (The Pinnacle Temple of the Far East counts as a city too, but gives no extra card.)
 4. **Trading done.** The game master clicks **Trading done → recount**. The city counts are cleared for the recount.
-5. **Calamities** are resolved at the table. Then each player enters their city count again; this count is the one the A.S.T. uses. If a calamity knocks an empire back on the A.S.T., the game master clicks **Regress** for it, and the board marks it in red for the rest of the round.
+5. **Calamities** and special abilities are resolved at the table. After the city support check, each player enters their city count again; this count is the one the A.S.T. uses. If a calamity knocks an empire back on the A.S.T., the game master clicks **Regress** for it, and the board marks it in red for the rest of the round.
 6. **Advance.** The game master clicks **Advance**: every A.S.T. marker moves (next section), the Late Iron Age bonus and the end of the game are checked, and the next round starts. A backup is taken first, so an advance can be undone.
 
 Players update their advance cards, Military, Wonder and special ability on their own page whenever they change.
@@ -74,6 +74,8 @@ Prices are shown after credits. Besides the credits from cards bought in earlier
 ### Credits to pick on Far East cards
 
 Movable Type Printing, Paper Money (10) and Literature (5) give credits in one colour, chosen when buying. The Four Arts hands in 10 of one colour for 10 in each of the four others, so it can't be bought without 10 in some colour. Mechanical Clock gives 10 in one colour every round, and Esoteric Doctrine lets the player swap 10 for another colour every round, both from the round after the purchase.
+
+In games with the Far East, the **Pirate Incursion** is resolved before the census of round 6 (Far East North p. 42): each player moves one pirate ship, lowest census from round 5 first and ties by highest empire number. The pages remind the players until the census is revealed. With 12 or more players only the Far East takes part, unless you play with the Pirate Ships Expansion (Silk Road p. 46).
 
 When the holder of Primal Philosophy alone has the fewest Advances in their block, the Cards tab offers them one 1 VP card for free after calamities. Only cards from earlier rounds are counted. The colour credits of the free card lower the other prices that same round; its credit to one named card counts from the next round.
 

@@ -2,6 +2,18 @@
 
 All notable changes to me[tt]. Versions follow [semantic versioning](DEV.md#versioning): **major** = upgrading needs manual work or breaks bookmarks/config; **minor** = new features, visible changes, database migrations; **patch** = fixes. Docker images are tagged with each version (`1.5.0`, `1.5`, `1`).
 
+## 2.1.0-beta.3 — 2026-12-29
+
+### Added
+- **Pirate Incursion reminder** in games with the Far East: from the start of round 6 until the census is revealed, the board says it is time, each player's page says what to do and when it is their turn, and the admin page lists the whole order.
+
+### Changed
+- The steps of a round are now called Census › Move & Trade › Calamities & Advances.
+- The hints for the second city count and for advancing the round say what to wait for: special abilities, the city support check, and everyone's purchases.
+
+### Fixed
+- Cards bought this round no longer change the Calamities tab or the board's special abilities until the next round, as both come before buying.
+
 ## 2.1.0-beta.2 — 2026-12-28
 
 ### Added

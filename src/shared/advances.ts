@@ -151,6 +151,12 @@ export const SPECIAL_ABILITY_IDS: readonly string[] = [
 export const hasSpecialAbility = (id: string): boolean =>
   SPECIAL_ABILITY_IDS.includes(id) || FAR_EAST_SPECIAL_ABILITY_IDS.includes(id);
 
+/** The held cards that work against calamities and as special abilities: both come before
+ *  cards are bought, so this round's purchases wait until the next. */
+export function cardsInEffect(held: readonly HeldAdvance[], game: { active: number; current_round: number }): string[] {
+  return held.filter(h => !game.active || h.round < game.current_round).map(h => h.id);
+}
+
 /** The players-row flags a set of held cards implies (1/0, as stored). */
 export function advanceFlags(ids: Iterable<string>): { military: number; wonder: number; special: number } {
   const held = new Set(ids);

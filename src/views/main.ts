@@ -6,6 +6,9 @@ import type { FullState, PlayerRow, CensusRow } from '../db.js';
 import { AST_LEVELS, getAgeBands, civBandClass, isAgeEnd, reqLegendItems } from '../models/ast.js';
 import { playerTotalVp, compareScores, makeScoreEntry, computeTieGroupMeta, sortCensusOrder } from '../models/game.js';
 import { empireCell } from './empire.js';
+import { renderPhaseSteps, roundPhase } from './phases.js';
+import { renderPirateLine } from '../shared/events.js';
+import { cardsInEffect, hasSpecialAbility } from '../shared/advances.js';
 import { BLOCKS, BLOCK_LABEL } from '../shared/blocks.js';
 
 export { empireCell };
@@ -147,10 +150,11 @@ export function renderMain(state: FullState): string {
   const astOrderSorted = [...pwc].sort((a, b) =>
     b.ast_level !== a.ast_level ? b.ast_level - a.ast_level : a.civ_number - b.civ_number
   );
-  const anySpecial = astOrderSorted.some(p => p.special);
+  // Special abilities come before buying: a card bought this round waits.
+  const usable = new Set(players.filter(p => cardsInEffect(state.advances[p.id] ?? [], game).some(hasSpecialAbility)).map(p => p.id));
   const astOrderRows = astOrderSorted.map((p, i) => {
     const groupStart = i > 0 && astOrderSorted[i - 1]!.ast_level !== p.ast_level;
-    const dim = anySpecial && !p.special;
+    const dim = usable.size > 0 && !usable.has(p.id);
     const classes = [groupStart ? 'ast-order-group-start' : '', dim ? 'special-dim' : ''].filter(Boolean).join(' ');
     return `<tr${classes ? ` class="${classes}"` : ''}>${empireCell(p)}</tr>`;
   }).join('');
@@ -231,29 +235,13 @@ export function renderMain(state: FullState): string {
 
   const statusLabel = game.active ? `Round ${game.current_round}` : players.length > 0 ? 'Game over' : 'No active game';
 
-  // The round has three player-input phases, keyed to (census_revealed,
-  // cities_phase). Everything else (trading, calamities, AST advances) happens
-  // on the physical board between these inputs.
-  //   0 Census        — submit population (sets the move order)
-  //   1 Pre-Trade     — first city count; opens the trade table, then trading
-  //   2 Post-Calamity — re-enter city count after calamities; feeds the advances
-  const phaseIndex = !game.active ? -1
-    : !revealed    ? 0
-    : !citiesPhase ? 1
-    :                2;
-
-  const phases = ['Census', 'Trade', 'Calamities'];
-  const phaseSteps = phases.map((name, i) => {
-    const cls = i < phaseIndex ? 'phase-done' : i === phaseIndex ? 'phase-active' : 'phase-future';
-    return `<li class="phase-step ${cls}">${name}</li>`;
-  }).join('<li class="phase-sep" aria-hidden="true">›</li>');
-
   return /* html */`
 <div id="main-content" hx-get="/" hx-trigger="mett:state from:window" hx-swap="outerHTML">
 <div class="mett-header status-header">
   <div class="phase-strip">
     <span class="phase-info">${statusLabel}</span>
-    ${game.active ? `<ol class="phase-steps" aria-label="Game phase">${phaseSteps}</ol>` : ''}
+    ${game.active ? renderPhaseSteps(roundPhase(game), 'Game phase') : ''}
+    ${renderPirateLine(state)}
     <button type="button" id="fullscreen-toggle" class="fullscreen-toggle" title="Full screen (Esc to leave)" aria-label="Toggle full screen"><span aria-hidden="true">⛶</span></button>
   </div>
 </div>

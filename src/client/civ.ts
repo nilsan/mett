@@ -20,10 +20,11 @@ import { AST_LEVELS, boardLevels, astNodeTitle, advancesOfTier, getAdvanceRequir
 import { getCivAstProfile } from '../civs.js';
 import { escapeHtml } from '../shared/html.js';
 import { DEFAULT_DIR, isCardSort, isReversible, isSortDir, renderCardList, renderCardOverview, sortLabel, type CardSort, type SortDir } from '../shared/advance-picker.js';
-import { cheapCardCount, freeCardOffer, startingCredits, type CreditChoice } from '../shared/advances.js';
+import { cardsInEffect, cheapCardCount, freeCardOffer, startingCredits, type CreditChoice } from '../shared/advances.js';
 import { mixesCardSets } from '../shared/blocks.js';
 import { bindPicker } from './picker.js';
 import { renderCivSummary } from '../shared/civ-summary.js';
+import { renderPirateNote } from '../shared/events.js';
 import { renderCalamityReference } from '../shared/calamity-panel.js';
 
 const civEl = document.getElementById('civ-content');
@@ -210,6 +211,8 @@ if (civEl) {
     const roundEl = document.getElementById('census-round');
     if (roundEl) roundEl.textContent = String(game.current_round);
 
+    const eventNote = document.getElementById('event-note');
+    if (eventNote) eventNote.innerHTML = renderPirateNote(state, playerId);
     syncSummary(player, census, game);
     syncCensus(player, census, submitted, revealed, citiesPhase, state);
     syncCity(census, cityCountSubmitted, citiesPhase, revealed);
@@ -217,7 +220,7 @@ if (civEl) {
     const overview = document.getElementById('adv-overview');
     if (overview) overview.innerHTML = renderCardOverview(state.advances[playerId] ?? [], game.current_round,
       !game.active ? undefined : { level: player.ast_level, civNumber: player.civ_number, expert, playerCount: player.player_count, region: player.region }, startingCredits(player.player_count));
-    syncCalamities((state.advances[playerId] ?? []).map(h => h.id), player, state.players);
+    syncCalamities(cardsInEffect(state.advances[playerId] ?? [], game), player, state.players);
     syncAst(player, census, game, state, expert);
   }
 
@@ -349,7 +352,7 @@ if (civEl) {
     const phaseEl = document.querySelector('.phase-hint');
     if (phaseEl) {
       phaseEl.textContent = citiesPhase
-        ? 'Enter city count after calamities resolve. This is the count used for A.S.T. progression.'
+        ? 'Enter your cities after special abilities and the city support check. This count decides your A.S.T. move.'
         : 'Enter city count before buying trade cards. You will re\u2011enter after calamities resolve.';
     }
     const phaseBadge = document.querySelector('.phase-badge');

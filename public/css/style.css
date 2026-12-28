@@ -473,6 +473,13 @@ body {
 .status-grid > * { min-width: 0; }
 .status-grid .mett-table { width: 100%; }
 
+/* A one-time event to resolve before the census (Pirate Incursion) */
+.event-line { margin: 0 0 0.4rem; color: var(--mett-warning); font-size: 0.9rem; }
+#event-note:empty { display: none; } /* no gap when there is no event */
+.civ-section.event-note { border-color: var(--mett-warning); }
+.event-note p { margin: 0 0 0.3rem; }
+.event-note small { color: var(--mett-muted); font-size: 0.92rem; }
+
 /* Compact phase strip on status page */
 .status-header { margin: 0 0 0.2rem; }
 .status-header .phase-info { font-size: 1.15rem; font-weight: 700; color: var(--mett-text); }

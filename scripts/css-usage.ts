@@ -191,6 +191,12 @@ try {
   await post('/api/game/round/next');
   await visit('/ming#cards');
 
+  // The Pirate Incursion reminder before the census of round 6.
+  await post('/api/debug/simulate', { expert: 1, player_count: 11, scenario: 'fareast', rounds: 5, seed: 1 });
+  await visit('/');
+  await visit('/admin', true);
+  await visit('/ming');
+
   await browser.close();
   const unused = [...unmatched!].filter(s => !(s in KNOWN_DYNAMIC)).sort();
   if (unused.length) {

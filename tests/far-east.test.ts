@@ -9,7 +9,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'bun:test';
 import type { Database } from 'bun:sqlite';
 import { CIVS, SCENARIOS, civLabel, getCivAstProfile, scenariosFor, type ScenarioId } from '../src/civs.js';
 import {
-  ADVANCES, ADVANCE_BY_ID, ADVANCE_GROUPS, advanceFlags, advancesFor, cheapCardCount, colourCredits, confirmPurchaseError,
+  ADVANCES, ADVANCE_BY_ID, ADVANCE_GROUPS, advanceFlags, advancesFor, cardsInEffect, cheapCardCount, colourCredits, confirmPurchaseError,
   creditChoiceError, creditChoiceOpen, freeCardOffer, pickColour, purchaseCost, playerAdvanceChangeError, priceList, type HeldAdvance,
 } from '../src/shared/advances.js';
 import { FAR_EAST_ADVANCES } from '../src/shared/far-east-advances.js';
@@ -22,7 +22,8 @@ import { renderAdvancePicker, renderCardList } from '../src/shared/advance-picke
 import { reqLegendItems, requirementFor } from '../src/shared/ast-pure.js';
 import { checkAndSetLateIronAgeBonus } from '../src/models/game.js';
 import { _setTestDb } from '../src/services/db.js';
-import type { Region } from '../src/types.js';
+import { pirateIncursion, renderPirateLine, renderPirateNote, renderPirateOrder } from '../src/shared/events.js';
+import type { FullState, PlayerRow, Region } from '../src/types.js';
 import { createAdminSession } from '../src/db.js';
 import api from '../src/routes/api.js';
 import { addPlayer, getPlayer, makeDb } from './_helpers.js';
@@ -317,6 +318,52 @@ describe('Primal Philosophy’s free card', () => {
     expect(html([primal], { mixed: true })).toContain('in the Far East block');
     expect(html([primal], { confirmed: 2 })).not.toContain('adv-free');
   });
+});
+
+describe('Pirate Incursion', () => {
+  // Census 20 for the first two, so the tie-break shows; Military must not matter.
+  const row = (id: number, civ_number: number, civ_name: string, region: Region = 'fareast', military = 0) =>
+    ({ id, civ_number, civ_name, region, military }) as unknown as PlayerRow;
+  const players = [row(1, 3.5, 'Majapahit'), row(2, 9.5, 'Ming', 'fareast', 1), row(3, 13.5, 'Tang')];
+  const at = (game: object = {}, over: object = {}) => ({
+    game: { active: 1, census_revealed: 0, current_round: 6, ...game }, players,
+    prevCensus: [[1, 20], [2, 20], [3, 11]].map(([player_id, population]) => ({ player_id, population })), ...over,
+  }) as unknown as FullState;
+
+  it('shows in round 6 until the census is revealed, and only with the Far East', () => {
+    expect(pirateIncursion(at())).not.toBeNull();
+    for (const g of [{ current_round: 5 }, { current_round: 7 }, { census_revealed: 1 }, { active: 0 }]) expect(pirateIncursion(at(g))).toBeNull();
+    expect(pirateIncursion(at({}, { players: [row(1, 1, 'Minoa', 'west')] }))).toBeNull();
+    expect(renderPirateLine(at({ current_round: 7 })) + renderPirateOrder(at({ current_round: 7 })) + renderPirateNote(at({ current_round: 7 }), 1)).toBe('');
+  });
+
+  it('goes from the lowest census to the highest, ties by highest empire number, Military or not', () => {
+    expect(pirateIncursion(at())!.order!.map(p => p.civ_name)).toEqual(['Tang', 'Ming', 'Majapahit']);
+    expect(renderPirateOrder(at())).toContain('Tang, Ming, Majapahit.');
+    expect(renderPirateNote(at(), 3)).toContain('<strong>1st</strong> of 3. Move one pirate ship');
+    expect(renderPirateNote(at(), 1)).toContain('<strong>3rd</strong> of 3, after Ming.');
+  });
+
+  it('gives the rule instead of an order when a census is missing', () => {
+    const s = at({}, { prevCensus: [] });
+    expect(pirateIncursion(s)!.order).toBeNull();
+    expect(renderPirateNote(s, 1)).toContain('Lowest census from round 5 first.');
+    expect(renderPirateOrder(s)).toContain('Lowest census from round 5 first.');
+  });
+
+  it('with the blocks combined only the Far East moves, and West is told when it does', () => {
+    const s = at({}, { players: [...players, row(4, 1, 'Minoa', 'west')] });
+    expect(pirateIncursion(s)).toMatchObject({ mixed: true, order: { length: 3 } });
+    expect(renderPirateLine(s)).toContain('each Far East player');
+    expect(renderPirateNote(s, 4)).toContain('Only with the Pirate Ships Expansion');
+  });
+});
+
+it('a card bought this round works against calamities from the next one, and counts when the game is over', () => {
+  const held: HeldAdvance[] = [{ id: 'theater', round: 4 }, { id: 'alchemy', round: 5 }];
+  expect(cardsInEffect(held, { active: 1, current_round: 5 })).toEqual(['theater']);
+  expect(cardsInEffect(held, { active: 1, current_round: 6 })).toEqual(['theater', 'alchemy']);
+  expect(cardsInEffect(held, { active: 0, current_round: 5 })).toEqual(['theater', 'alchemy']);
 });
 
 describe('cards with the blocks combined', () => {

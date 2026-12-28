@@ -28,7 +28,7 @@ Stored as is: an empire number with a dot is x.5 in `civs.number` ("5." = 5.5), 
 
 Left out so far:
 
-1. Reminders for the Pirate Incursion and the Zodiac events.
+1. Reminders for the Zodiac events.
 2. The alternative setups in SR p. 31–39.
 3. At a mixed table, a calamity with the same name in both sets is shown with the player's own block's text.
 
@@ -146,7 +146,7 @@ The game master can already set any square by hand, so none of these block a fir
 
 ### Events
 
-The Pirate Incursion happens at the end of turn 5, when the turn marker reaches square 6. With the Zodiac module, tokens lie on squares 7–15 (N p. 42). A reminder on the board and admin page would be a small, useful addition. Resolving events stays at the table.
+The Pirate Incursion happens at the end of turn 5, when the turn marker reaches square 6. With the Zodiac module, tokens lie on squares 7–15 (N p. 42). The Pirate Incursion has a reminder (`src/shared/events.ts`). Resolving events stays at the table.
 
 ### Status board
 
