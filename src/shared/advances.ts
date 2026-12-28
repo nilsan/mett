@@ -223,12 +223,19 @@ export function advanceTotals(ids: Iterable<string>, catalogue: ReadonlyMap<stri
   return t;
 }
 
-/** The colour credits a player's cards give, chosen colours included: from
- *  cards bought before `round` (what prices use), or from all held cards when
- *  `round` is omitted. */
-export function colourCredits(held: readonly HeldAdvance[], round = Infinity,
+/** The credit tokens every player starts with, in each colour, by the number
+ *  of empires in the game. */
+export function startingCredits(playerCount: number): number {
+  return ({ 3: 10, 4: 5, 5: 10, 6: 5, 12: 5 } as Record<number, number>)[playerCount] ?? 0;
+}
+
+/** The colour credits a player has: `start` in every colour (startingCredits),
+ *  plus what their cards give, chosen colours included: from cards bought
+ *  before `round` (what prices use), or from all held cards when `round` is
+ *  omitted. */
+export function colourCredits(held: readonly HeldAdvance[], round = Infinity, start = 0,
   catalogue: ReadonlyMap<string, AdvanceCard> = ADVANCE_BY_ID): Record<AdvanceGroup, number> {
-  const total = { science: 0, arts: 0, crafts: 0, civics: 0, religion: 0 };
+  const total = { science: start, arts: start, crafts: start, civics: start, religion: start };
   for (const h of held) {
     const card = catalogue.get(h.id);
     if (!card || h.round >= round) continue;
@@ -238,14 +245,14 @@ export function colourCredits(held: readonly HeldAdvance[], round = Infinity,
 }
 
 /** What `cardId` costs a player in `round`, given the cards they hold. Only
- *  cards bought before `round` give credits, chosen colours included. Never
- *  below 0. */
-export function advanceCost(cardId: string, held: readonly HeldAdvance[], round: number,
+ *  cards bought before `round` give credits, chosen colours included, on top of
+ *  the `start` credits in every colour. Never below 0. */
+export function advanceCost(cardId: string, held: readonly HeldAdvance[], round: number, start = 0,
   catalogue: ReadonlyMap<string, AdvanceCard> = ADVANCE_BY_ID): number {
   const card = catalogue.get(cardId);
   if (!card) throw new Error(`Unknown advance: ${cardId}`);
   const others = held.filter(h => h.id !== cardId);
-  const groupCredit = colourCredits(others, round, catalogue);
+  const groupCredit = colourCredits(others, round, start, catalogue);
   let special = 0;
   for (const h of others) {
     if (h.round < round) special += catalogue.get(h.id)?.special[cardId] ?? 0;
@@ -268,10 +275,10 @@ export const ANATOMY_FREE_BELOW = 100;
 /** What each card bought in `round` costs, and the total: the price after
  *  credits from earlier rounds, then Anatomy's free science card and Library's
  *  40 off one other card, both used where they save the most. */
-export function purchaseCost(held: readonly HeldAdvance[], round: number,
+export function purchaseCost(held: readonly HeldAdvance[], round: number, start = 0,
   catalogue: ReadonlyMap<string, AdvanceCard> = ADVANCE_BY_ID): { total: number; prices: Map<string, number> } {
   const fresh = held.filter(h => h.round === round && catalogue.has(h.id)).map(h => h.id);
-  const prices = new Map(fresh.map(id => [id, advanceCost(id, held, round, catalogue)]));
+  const prices = new Map(fresh.map(id => [id, advanceCost(id, held, round, start, catalogue)]));
   const anatomyPicks = fresh.includes(ANATOMY_ID)
     ? fresh.filter(id => id !== ANATOMY_ID && catalogue.get(id)!.groups.includes('science') && catalogue.get(id)!.cost < ANATOMY_FREE_BELOW)
     : [];
@@ -296,13 +303,13 @@ export function purchaseCost(held: readonly HeldAdvance[], round: number,
 /** What every card costs the player in `round`: a card bought this round, its
  *  share of the purchase; a card not held, what ticking it adds to this
  *  round's total (so Library and Anatomy count); an earlier card, its print. */
-export function priceList(held: readonly HeldAdvance[], round: number): Map<string, number> {
-  const now = purchaseCost(held, round);
+export function priceList(held: readonly HeldAdvance[], round: number, start = 0): Map<string, number> {
+  const now = purchaseCost(held, round, start);
   const out = new Map<string, number>();
   for (const c of ADVANCES) {
     const h = held.find(x => x.id === c.id);
     if (h) out.set(c.id, h.round < round ? c.cost : now.prices.get(c.id) ?? c.cost);
-    else out.set(c.id, purchaseCost([...held, { id: c.id, round }], round).total - now.total);
+    else out.set(c.id, purchaseCost([...held, { id: c.id, round }], round, start).total - now.total);
   }
   return out;
 }

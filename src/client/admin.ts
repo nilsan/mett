@@ -9,7 +9,7 @@
 
 import type { FullState, Region } from '../types.js';
 import type { SetupRecommendation } from '../civs.js';
-import type { CreditChoice } from '../shared/advances.js';
+import { startingCredits, type CreditChoice } from '../shared/advances.js';
 import { renderAdvancePicker } from '../shared/advance-picker.js';
 import { bindPicker } from './picker.js';
 
@@ -381,7 +381,7 @@ function initActive(): void {
   const renderGmCards = () => {
     if (!gmPicker || !gmState || !gmDialog?.open) return;
     gmPicker.innerHTML = renderAdvancePicker(gmState.advances[gmPlayer] ?? [], gmState.game.current_round,
-      { drafts: gmDrafts, over: !gmState.game.active, confirmed: gmState.players.find(p => p.id === gmPlayer)?.cards_confirmed ?? 0 });
+      { drafts: gmDrafts, over: !gmState.game.active, startCredits: startingCredits(gmState.players.length), confirmed: gmState.players.find(p => p.id === gmPlayer)?.cards_confirmed ?? 0 });
   };
   if (gmDialog && gmPicker) {
     bindPicker(gmPicker, {
@@ -486,8 +486,8 @@ function initActive(): void {
       const pts = row.querySelector<HTMLElement>('.adv-pts-btn');
       if (pts) pts.textContent = String(p.adv_points);
 
-      // LIA-star buttons. Granting the bonus to one player clears it from any
-      // others, so every eligible button is refreshed on every broadcast.
+      // LIA-star buttons. Granting the bonus to one player can clear it from
+      // another, so every eligible button is refreshed on every broadcast.
       const lia = row.querySelector<HTMLButtonElement>('.lia-star-btn');
       if (lia && lia.tagName === 'BUTTON') {
         const granted = !!p.late_iron_age_bonus;

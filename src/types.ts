@@ -104,11 +104,10 @@ export interface RoundSummary {
   stayed: RoundSummaryPlayer[];
   /** Players whose level crossed from <75 to ≥75 this round (entered Late Iron Age). */
   liaArrived: RoundSummaryPlayer[];
-  /** The single player who received the +5 VP LIA bonus this round, or null.
-   *  The bonus only fires when exactly one player arrives at LIA in a round
-   *  AND no prior bonus has been granted. */
-  liaBonusGranted: RoundSummaryPlayer | null;
-  /** Two or more players arrived at LIA in the same round → bonus is forfeit. */
+  /** Who received the +5 VP LIA bonus this round: a lone first arrival, or
+   *  from 12 players up two first arrivals from different blocks. */
+  liaBonusGranted: RoundSummaryPlayer[];
+  /** Two or more players arrived at LIA in the same round and none got the bonus. */
   liaBonusBlocked: boolean;
   /** Expert: is_final_round just transitioned 0 → 1; the round we just entered is the last. */
   finalRoundTriggered: boolean;

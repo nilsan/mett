@@ -36,7 +36,7 @@ export {
 
 import { getDb, _onReset, PLAYER_SELECT } from './services/db.js';
 import type { PlayerRow, CensusRow, FullState, CivRefRow, Region } from './types.js';
-import { getGame, getRoundSummaries } from './models/game.js';
+import { getGame, getRoundSummaries, lateIronAgeBonusPerBlock } from './models/game.js';
 import { LIA_THRESHOLD, nextAstStatus, AST_LEVELS } from './models/ast.js';
 import type { AstStatus } from './types.js';
 import { advanceTotals, advanceFlags, creditChoiceOpen, type HeldAdvance, type CreditChoice } from './shared/advances.js';
@@ -122,10 +122,17 @@ export function setRankOrder(playerId: number, rankOrder: number): void {
   getDb().query('UPDATE players SET rank_order=? WHERE id=?').run(rankOrder, playerId);
 }
 
+/** Granting takes the bonus from whoever held it, except the other block's
+ *  holder where each block can have one. */
 export function setLateIronAgeBonus(playerId: number, grant: boolean): void {
   const db = getDb();
   if (grant) {
-    db.exec('UPDATE players SET late_iron_age_bonus=0');
+    const playerCount = db.query<{ count: number }, []>('SELECT COUNT(*) AS count FROM players').get()!.count;
+    if (lateIronAgeBonusPerBlock(playerCount)) {
+      db.query('UPDATE players SET late_iron_age_bonus=0 WHERE region=(SELECT region FROM players WHERE id=?)').run(playerId);
+    } else {
+      db.exec('UPDATE players SET late_iron_age_bonus=0');
+    }
     db.query('UPDATE players SET late_iron_age_bonus=1 WHERE id=?').run(playerId);
   } else {
     db.query('UPDATE players SET late_iron_age_bonus=0 WHERE id=?').run(playerId);

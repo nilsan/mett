@@ -75,8 +75,9 @@ function roundSummaryPanelHtml(summaries: RoundSummary[]): string {
     const chips = last.stayed.map(p => summaryChip(p)).join(' ');
     lines.push(`<div class="rs-line rs-stayed"><span class="rs-icon">=</span>${chips}</div>`);
   }
-  if (last.liaBonusGranted) {
-    lines.push(`<div class="rs-line rs-lia-bonus">★ ${summaryChip(last.liaBonusGranted)} reached Late Iron Age alone — +5 VP bonus.</div>`);
+  if (last.liaBonusGranted.length) {
+    const chips = last.liaBonusGranted.map(p => summaryChip(p)).join(' ');
+    lines.push(`<div class="rs-line rs-lia-bonus">★ ${chips} reached Late Iron Age ${last.liaBonusGranted.length > 1 ? 'together, from different blocks — +5 VP bonus each' : 'alone — +5 VP bonus'}.</div>`);
   } else if (last.liaBonusBlocked) {
     const chips = last.liaArrived.map(p => summaryChip(p)).join(' ');
     lines.push(`<div class="rs-line rs-lia-blocked">${chips} reached Late Iron Age simultaneously — no bonus awarded.</div>`);

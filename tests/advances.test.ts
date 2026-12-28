@@ -10,7 +10,7 @@
 
 import { describe, it, expect } from 'bun:test';
 import {
-  ADVANCES, ADVANCE_BY_ID, ADVANCE_GROUPS, advanceTotals, advanceCost, advanceFlags, colourCredits, priceList, purchaseCost,
+  ADVANCES, ADVANCE_BY_ID, ADVANCE_GROUPS, advanceTotals, advanceCost, advanceFlags, colourCredits, priceList, purchaseCost, startingCredits,
   creditChoiceError, creditChoiceOpen,
   MILITARY_ID, WONDER_ID, SPECIAL_ABILITY_IDS, type AdvanceCard,
 } from '../src/shared/advances.js';
@@ -31,34 +31,68 @@ const FIXTURE = new Map([
 describe('advanceCost — rulebook examples', () => {
   it('Example 1: Agriculture costs 90 after Pottery and Masonry (120 − 20 crafts − 10 special)', () => {
     const held = [{ id: 'pottery', round: 1 }, { id: 'masonry', round: 1 }];
-    expect(advanceCost('agriculture', held, 2, FIXTURE)).toBe(90);
+    expect(advanceCost('agriculture', held, 2, 0, FIXTURE)).toBe(90);
   });
 
   it('Example 2: Democracy costs 200 after Agriculture (220 − 20 special, no civics credits)', () => {
-    expect(advanceCost('democracy', [{ id: 'agriculture', round: 1 }], 2, FIXTURE)).toBe(200);
+    expect(advanceCost('democracy', [{ id: 'agriculture', round: 1 }], 2, 0, FIXTURE)).toBe(200);
+  });
+});
+
+describe('starting credits', () => {
+  it('3 and 5 players start with 10 per colour, 4, 6 and 12 with 5, others with none', () => {
+    const byCount = Array.from({ length: 16 }, (_, i) => [i + 3, startingCredits(i + 3)]).filter(([, n]) => n);
+    expect(byCount).toEqual([[3, 10], [4, 5], [5, 10], [6, 5], [12, 5]]);
+  });
+
+  it('count in every colour, from the first round, on top of the cards', () => {
+    expect(colourCredits([], 1, 10)).toEqual({ science: 10, arts: 10, crafts: 10, civics: 10, religion: 10 });
+    expect(advanceCost('pottery', [], 1, 10)).toBe(ADVANCE_BY_ID.get('pottery')!.cost - 10);
+    // A two-colour card uses one colour only, so the 10 count once.
+    const dual = ADVANCES.find(c => c.groups.length === 2)!;
+    expect(advanceCost(dual.id, [], 1, 10)).toBe(dual.cost - 10);
+    const held = [{ id: 'pottery', round: 1 }];
+    expect(advanceCost('agriculture', held, 2, 10)).toBe(advanceCost('agriculture', held, 2) - 10);
+  });
+
+  it('reach the purchase total, the price list and both card pages', () => {
+    const cost = ADVANCE_BY_ID.get('pottery')!.cost;
+    expect(purchaseCost([{ id: 'pottery', round: 1 }], 1, 10).total).toBe(cost - 10);
+    expect(priceList([], 1, 10).get('pottery')).toBe(cost - 10);
+    const price = `<s>${cost}</s> <strong class="adv-price">${cost - 10}</strong>`;
+    expect(renderCardList([], 1, { startCredits: 10 })).toContain(price);
+    expect(renderAdvancePicker([], 1, { startCredits: 10 })).toContain(price);
+    const basket = `<strong class="adv-basket-cost">${cost - 10}</strong>`;
+    expect(renderCardList([{ id: 'pottery', round: 1 }], 1, { startCredits: 10 })).toContain(basket);
+    expect(renderCardOverview([], 1, undefined, 10).match(/<strong>10<\/strong>/g)).toHaveLength(5);
+  });
+
+  it('are mentioned to the player only when there are any', () => {
+    expect(renderCardList([], 1, { startCredits: 5 })).toContain('your starting credits (5 in every colour)');
+    expect(renderCardList([], 1)).not.toContain('starting credits');
   });
 });
 
 describe('advanceCost — credit rules', () => {
   it('cards bought this round give no credit yet', () => {
     const held = [{ id: 'pottery', round: 2 }, { id: 'masonry', round: 2 }];
-    expect(advanceCost('agriculture', held, 2, FIXTURE)).toBe(120);
+    expect(advanceCost('agriculture', held, 2, 0, FIXTURE)).toBe(120);
   });
 
   it('a dual-group card takes the better group credit, never both', () => {
     // 20 crafts (Pottery + Masonry) beats 5 science (Masonry): 150 − 20.
     const held = [{ id: 'pottery', round: 1 }, { id: 'masonry', round: 1 }];
-    expect(advanceCost('dual', held, 2, FIXTURE)).toBe(130);
+    expect(advanceCost('dual', held, 2, 0, FIXTURE)).toBe(130);
   });
 
   it('never goes below 0', () => {
     const big = new Map(FIXTURE);
     big.set('pottery', { ...FIXTURE.get('pottery')!, credits: { crafts: 500 } });
-    expect(advanceCost('masonry', [{ id: 'pottery', round: 1 }], 2, big)).toBe(0);
+    expect(advanceCost('masonry', [{ id: 'pottery', round: 1 }], 2, 0, big)).toBe(0);
   });
 
   it('rejects an unknown card', () => {
-    expect(() => advanceCost('nope', [], 1, FIXTURE)).toThrow('Unknown advance: nope');
+    expect(() => advanceCost('nope', [], 1, 0, FIXTURE)).toThrow('Unknown advance: nope');
   });
 });
 

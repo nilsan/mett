@@ -346,8 +346,11 @@
     }
     return t;
   }
-  function colourCredits(held, round = Infinity, catalogue = ADVANCE_BY_ID) {
-    const total = { science: 0, arts: 0, crafts: 0, civics: 0, religion: 0 };
+  function startingCredits(playerCount) {
+    return { 3: 10, 4: 5, 5: 10, 6: 5, 12: 5 }[playerCount] ?? 0;
+  }
+  function colourCredits(held, round = Infinity, start = 0, catalogue = ADVANCE_BY_ID) {
+    const total = { science: start, arts: start, crafts: start, civics: start, religion: start };
     for (const h of held) {
       const card = catalogue.get(h.id);
       if (!card || h.round >= round)
@@ -357,12 +360,12 @@
     }
     return total;
   }
-  function advanceCost(cardId, held, round, catalogue = ADVANCE_BY_ID) {
+  function advanceCost(cardId, held, round, start = 0, catalogue = ADVANCE_BY_ID) {
     const card = catalogue.get(cardId);
     if (!card)
       throw new Error(`Unknown advance: ${cardId}`);
     const others = held.filter((h) => h.id !== cardId);
-    const groupCredit = colourCredits(others, round, catalogue);
+    const groupCredit = colourCredits(others, round, start, catalogue);
     let special = 0;
     for (const h of others) {
       if (h.round < round)
@@ -375,9 +378,9 @@
   var ANATOMY_ID = "anatomy";
   var LIBRARY_DISCOUNT = 40;
   var ANATOMY_FREE_BELOW = 100;
-  function purchaseCost(held, round, catalogue = ADVANCE_BY_ID) {
+  function purchaseCost(held, round, start = 0, catalogue = ADVANCE_BY_ID) {
     const fresh = held.filter((h) => h.round === round && catalogue.has(h.id)).map((h) => h.id);
-    const prices = new Map(fresh.map((id) => [id, advanceCost(id, held, round, catalogue)]));
+    const prices = new Map(fresh.map((id) => [id, advanceCost(id, held, round, start, catalogue)]));
     const anatomyPicks = fresh.includes(ANATOMY_ID) ? fresh.filter((id) => id !== ANATOMY_ID && catalogue.get(id).groups.includes("science") && catalogue.get(id).cost < ANATOMY_FREE_BELOW) : [];
     let best = { saving: 0, free: undefined, library: undefined };
     for (const free of [undefined, ...anatomyPicks]) {
@@ -402,15 +405,15 @@
       prices.set(best.library, Math.max(0, prices.get(best.library) - LIBRARY_DISCOUNT));
     return { total: [...prices.values()].reduce((a, b) => a + b, 0), prices };
   }
-  function priceList(held, round) {
-    const now = purchaseCost(held, round);
+  function priceList(held, round, start = 0) {
+    const now = purchaseCost(held, round, start);
     const out = new Map;
     for (const c of ADVANCES) {
       const h = held.find((x) => x.id === c.id);
       if (h)
         out.set(c.id, h.round < round ? c.cost : now.prices.get(c.id) ?? c.cost);
       else
-        out.set(c.id, purchaseCost([...held, { id: c.id, round }], round).total - now.total);
+        out.set(c.id, purchaseCost([...held, { id: c.id, round }], round, start).total - now.total);
     }
     return out;
   }
@@ -856,11 +859,11 @@
       return renderChooser(c, drafts.get(c.id) ?? h.choice ?? {});
     return `<button type="button" class="adv-choice-change" data-choice-change="${c.id}">Change colours</button>`;
   }
-  function renderCardList(held, round, { canBuy: buyingOpen = true, drafts = new Map, sort = "group", dir = DEFAULT_DIR[sort], open = new Set, confirmed = 0, over = false } = {}) {
+  function renderCardList(held, round, { canBuy: buyingOpen = true, drafts = new Map, sort = "group", dir = DEFAULT_DIR[sort], open = new Set, confirmed = 0, over = false, startCredits = 0 } = {}) {
     const canBuy = buyingOpen && !over;
     const done = confirmed >= round;
     const heldById = new Map(held.map((h) => [h.id, h]));
-    const prices = priceList(held, round);
+    const prices = priceList(held, round, startCredits);
     const list = sections(sort, dir, prices).map(({ group, cards }) => {
       const rows = cards.map((c) => {
         const h = heldById.get(c.id);
@@ -870,14 +873,14 @@
       }).join("");
       return section(group, `<div class="adv-ref-list">${rows}</div>`);
     }).join("");
-    return pickSummary(held, over ? "The game is over. Check that your cards are right; the GM can correct them. Tap a card to read it." : done ? "Your cards for this round are confirmed; ask the GM if one needs correcting. Tap a card to read it." : canBuy ? "Tap Buy on the cards you buy this round, then Confirm. Prices include credits from cards bought in earlier rounds. Tap a card to read it." : "Cards are bought after calamities are resolved. Tap a card to read it.") + list + (over ? "" : basket(held, round, done ? { done: "✓ Confirmed" } : canBuy ? { buttons: `<button type="button" class="adv-basket-confirm">Confirm</button>${CLEAR}` } : {}));
+    return pickSummary(held, over ? "The game is over. Check that your cards are right; the GM can correct them. Tap a card to read it." : done ? "Your cards for this round are confirmed; ask the GM if one needs correcting. Tap a card to read it." : canBuy ? `Tap Buy on the cards you buy this round, then Confirm. Prices include ${startCredits ? `your starting credits (${startCredits} in every colour) and ` : ""}credits from cards bought in earlier rounds. Tap a card to read it.` : "Cards are bought after calamities are resolved. Tap a card to read it.") + list + (over ? "" : basket(held, round, startCredits, done ? { done: "✓ Confirmed" } : canBuy ? { buttons: `<button type="button" class="adv-basket-confirm">Confirm</button>${CLEAR}` } : {}));
   }
   var CLEAR = `<button type="button" class="adv-basket-clear">Clear</button>`;
-  function basket(held, round, { buttons = "", done }) {
+  function basket(held, round, startCredits, { buttons = "", done }) {
     const fresh = held.filter((h) => h.round === round && ADVANCE_BY_ID.has(h.id));
     if (!fresh.length && !done)
       return "";
-    const cost = purchaseCost(held, round).total;
+    const cost = purchaseCost(held, round, startCredits).total;
     const vp = fresh.reduce((sum, h) => sum + ADVANCE_BY_ID.get(h.id).vp, 0);
     const names = fresh.map((h) => ADVANCE_BY_ID.get(h.id)).map((c) => `<span class="adv-basket-card adv-${c.groups[0]}">${escapeHtml(c.name)}</span>`).join(" · ");
     return `<div class="adv-basket" role="status"><div class="adv-basket-text">` + (fresh.length ? `<p>${done ? "Bought" : "Buying"} this round: <strong>${fresh.length}</strong> ${fresh.length === 1 ? "card" : "cards"}` + ` · <strong class="adv-basket-cost">${cost}</strong> · <span class="adv-basket-vp">+${vp} VP</span></p>` + `<p class="adv-basket-names">${names}</p>` : "<p>No cards bought this round</p>") + `</div>` + (done ? `<p class="adv-basket-done">${done}</p>` : "") + (buttons ? `<div class="adv-basket-buttons">${buttons}</div>` : "") + `</div>`;
@@ -894,9 +897,9 @@
     }
     return null;
   }
-  function renderCardOverview(held, round, ast) {
-    const now = colourCredits(held, round);
-    const next = colourCredits(held);
+  function renderCardOverview(held, round, ast, startCredits = 0) {
+    const now = colourCredits(held, round, startCredits);
+    const next = colourCredits(held, Infinity, startCredits);
     const chips = ADVANCE_GROUPS.map((g) => `<span class="adv-credit-total adv-${g}"><span class="adv-credit-name">${GROUP_LABEL[g]}</span> <strong>${now[g]}</strong>` + (next[g] > now[g] ? ` → ${next[g]}` : "") + `</span>`).join("");
     const credits = `<p class="adv-credit-totals" aria-label="Colour credits">${chips}</p>`;
     const req = ast && nextAgeCardRequirement(ast);
@@ -1240,7 +1243,7 @@
       syncPicker(state.advances[playerId] ?? [], game);
       const overview = document.getElementById("adv-overview");
       if (overview)
-        overview.innerHTML = renderCardOverview(state.advances[playerId] ?? [], game.current_round, !game.active ? undefined : { level: player.ast_level, civNumber: player.civ_number, expert, playerCount: player.player_count });
+        overview.innerHTML = renderCardOverview(state.advances[playerId] ?? [], game.current_round, !game.active ? undefined : { level: player.ast_level, civNumber: player.civ_number, expert, playerCount: player.player_count }, startingCredits(player.player_count));
       syncCalamities((state.advances[playerId] ?? []).map((h) => h.id), state.players.length);
       syncAst(player, census, game, state, expert);
     }, syncCalamities = function(heldIds, playerCount) {
@@ -1258,6 +1261,7 @@
         dir: cardDir,
         open,
         over: !game.active,
+        startCredits: startingCredits(lastState?.players.length ?? 0),
         confirmed: lastState?.players.find((p) => p.id === playerId)?.cards_confirmed ?? 0
       }));
       if (focused)

@@ -63,17 +63,27 @@ export function checkAndSetFinalRound(): void {
   }
 }
 
+/** From 12 players up, one empire in each block can hold the bonus. */
+export function lateIronAgeBonusPerBlock(playerCount: number): boolean {
+  return playerCount >= 12;
+}
+
+/** Give the 5 VP to a lone first arrival, or in a game with two blocks to
+ *  exactly two arrivals from different blocks. */
 export function checkAndSetLateIronAgeBonus(): void {
   const db = getDb();
   const alreadyGranted = db.query<{ count: number }, []>(
     'SELECT COUNT(*) AS count FROM players WHERE late_iron_age_bonus=1'
   ).get()!.count;
   if (alreadyGranted > 0) return;
-  const atLIA = db.query<{ id: number }, []>(
-    `SELECT id FROM players WHERE ast_level >= ${LIA_THRESHOLD}`
+  const atLIA = db.query<{ id: number; region: string }, []>(
+    `SELECT id, region FROM players WHERE ast_level >= ${LIA_THRESHOLD}`
   ).all();
-  if (atLIA.length === 1) {
-    db.query('UPDATE players SET late_iron_age_bonus=1 WHERE id=?').run(atLIA[0]!.id);
+  const playerCount = db.query<{ count: number }, []>('SELECT COUNT(*) AS count FROM players').get()!.count;
+  const oneInEachBlock = atLIA.length === 2 && atLIA[0]!.region !== atLIA[1]!.region
+    && lateIronAgeBonusPerBlock(playerCount);
+  if (atLIA.length === 1 || oneInEachBlock) {
+    for (const { id } of atLIA) db.query('UPDATE players SET late_iron_age_bonus=1 WHERE id=?').run(id);
   }
 }
 
@@ -147,7 +157,7 @@ export function computeRoundSummary(pre: RoundSnapshot, post: RoundSnapshot): Ro
   const regressed: RoundSummaryPlayer[] = [];
   const stayed: RoundSummaryPlayer[] = [];
   const liaArrived: RoundSummaryPlayer[] = [];
-  let liaBonusGranted: RoundSummaryPlayer | null = null;
+  const liaBonusGranted: RoundSummaryPlayer[] = [];
 
   for (const after of post.players) {
     const before = preById.get(after.id);
@@ -164,12 +174,11 @@ export function computeRoundSummary(pre: RoundSnapshot, post: RoundSnapshot): Ro
     }
 
     if (before.late_iron_age_bonus === 0 && after.late_iron_age_bonus === 1) {
-      liaBonusGranted = toRefPlayer(after, fromLevel, toLevel);
+      liaBonusGranted.push(toRefPlayer(after, fromLevel, toLevel));
     }
   }
 
-  // Bonus blocked = 2+ players entered LIA this round (no solo arrival).
-  const liaBonusBlocked = liaArrived.length >= 2 && liaBonusGranted === null;
+  const liaBonusBlocked = liaArrived.length >= 2 && liaBonusGranted.length === 0;
 
   // is_final_round transitioned 0 → 1 this round (expert only).
   const finalRoundTriggered =
@@ -246,8 +255,11 @@ export function advanceRound(): number | null {
   let nextRound: number | null = null;
 
   db.transaction(() => {
+    // Once anyone has entered the Late Iron Age the bonus is settled, even if
+    // a tie left it ungiven and calamities then thin out the arrivals.
+    const settled = db.query(`SELECT 1 FROM players WHERE ast_level >= ${LIA_THRESHOLD} LIMIT 1`).get() !== null;
     autoAdvanceAst(game.current_round, expert);
-    checkAndSetLateIronAgeBonus();
+    if (!settled) checkAndSetLateIronAgeBonus();
 
     if (!expert) {
       // Basic: end immediately when any player reaches LIA this round

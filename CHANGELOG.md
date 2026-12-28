@@ -2,6 +2,13 @@
 
 All notable changes to me[tt]. Versions follow [semantic versioning](DEV.md#versioning): **major** = upgrading needs manual work or breaks bookmarks/config; **minor** = new features, visible changes, database migrations; **patch** = fixes. Docker images are tagged with each version (`1.5.0`, `1.5`, `1`).
 
+## 2.0.1 — 2026-12-28
+
+### Fixed
+- **Starting credits count in the card prices.** With 3 or 5 players everyone starts with 10 credits in every colour, with 4, 6 or 12 players with 5. Prices were too high by that amount.
+- **Late Iron Age bonus with 12–18 players:** when exactly two empires from different blocks arrive in the same round, both get the 5 VP. Before, neither did. The GM's ★ button can now also give the bonus to one empire in each block.
+- After a tie for the Late Iron Age, where nobody gets the bonus, an empire left there alone by calamities in the final round no longer gets it.
+
 ## 2.0.0 — 2026-12-27
 
 Players now keep their actual advance cards in me[tt], and everything that follows from them is worked out. Upgrade between games: a 1.x game still opens and keeps its advance counts, but the first card entered for an empire replaces that empire's counts.

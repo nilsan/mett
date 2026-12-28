@@ -310,6 +310,35 @@ describe('LIA bonus assignment', () => {
     expect(getPlayer(db, pid2).late_iron_age_bonus).toBe(0);
   });
 
+  // scenarios.pdf, "Dealing with 12-18 players", phase 13.
+  describe('two blocks, 12 or more players', () => {
+    /** `total` empires in the game, the first `atLia.length` of them in the
+     *  Late Iron Age and in the given blocks. */
+    const arrivals = (total: number, atLia: ('west' | 'east')[]) => {
+      const ids = Array.from({ length: total }, (_, i) =>
+        addPlayer(db, i + 1, `P${i + 1}`, atLia[i] ?? (i % 2 ? 'east' : 'west')));
+      atLia.forEach((_, i) => setAstLevel(db, ids[i]!, 75));
+      checkAndSetLateIronAgeBonus();
+      return ids.filter(id => getPlayer(db, id).late_iron_age_bonus === 1).length;
+    };
+
+    it.each([12, 18])('%i players: two arrivals from different blocks both get it', total => {
+      expect(arrivals(total, ['west', 'east'])).toBe(2);
+    });
+
+    it('two arrivals from the same block get nothing', () => {
+      expect(arrivals(12, ['east', 'east'])).toBe(0);
+    });
+
+    it('three arrivals get nothing, even the only one of its block', () => {
+      expect(arrivals(12, ['west', 'west', 'east'])).toBe(0);
+    });
+
+    it('up to 11 players the blocks do not count', () => {
+      expect(arrivals(11, ['west', 'east'])).toBe(0);
+    });
+  });
+
   it('does not grant a second bonus if one is already held', () => {
     const pid1 = addPlayer(db, 17, 'Egypt');
     const pid2 = addPlayer(db, 15, 'Hellas');
@@ -651,6 +680,14 @@ describe('LIA bonus + final-round flag through advanceRound (mode-aware)', () =>
   let db: Database;
   beforeEach(() => { db = makeDb(); _setTestDb(db); });
 
+  /** Put an empire one square short; `ready` ones enter the Late Iron Age at
+   *  the next advance (enough cities and cards in both modes). */
+  const near = (id: number, round: number, ready: boolean) => {
+    setAstLevel(db, id, 70);
+    setAdvances(db, id, 17, 5, 4);
+    submitCensus(db, id, round, 30, ready ? 6 : 1);
+  };
+
   // ── Basic mode ────────────────────────────────────────────────────────────
   // Basic doesn't use is_final_round — the round in which any player hits
   // LIA IS the final round. Game ends at that round's advanceRound. The
@@ -660,8 +697,8 @@ describe('LIA bonus + final-round flag through advanceRound (mode-aware)', () =>
   it('basic: solo LIA reach grants the +5 LIA bonus and ends the game', () => {
     const pid1 = addPlayer(db, 17, 'Egypt');
     const pid2 = addPlayer(db, 15, 'Hellas');
-    setAstLevel(db, pid1, 75);
-    setAstLevel(db, pid2, 70);
+    near(pid1, 5, true);
+    near(pid2, 5, false);
     db.exec("UPDATE game SET expert=0, current_round=5");
 
     expect(advanceRound()).toBeNull();
@@ -675,8 +712,8 @@ describe('LIA bonus + final-round flag through advanceRound (mode-aware)', () =>
   it('basic: simultaneous LIA reach grants no bonus and ends the game', () => {
     const pid1 = addPlayer(db, 17, 'Egypt');
     const pid2 = addPlayer(db, 15, 'Hellas');
-    setAstLevel(db, pid1, 75);
-    setAstLevel(db, pid2, 75);
+    near(pid1, 5, true);
+    near(pid2, 5, true);
     db.exec("UPDATE game SET expert=0, current_round=5");
 
     expect(advanceRound()).toBeNull();
@@ -692,12 +729,9 @@ describe('LIA bonus + final-round flag through advanceRound (mode-aware)', () =>
   it('expert: solo LIA reach grants the bonus AND raises is_final_round (game continues)', () => {
     const pid1 = addPlayer(db, 17, 'Egypt');
     const pid2 = addPlayer(db, 15, 'Hellas');
-    setAstLevel(db, pid1, 75);
-    setAstLevel(db, pid2, 70);
+    near(pid1, 6, true);
+    near(pid2, 6, false);
     db.exec("UPDATE game SET expert=1, current_round=6");
-    // ≥1 city for both so autoAdvanceAst doesn't regress them
-    submitCensus(db, pid1, 6, 30, 1);
-    submitCensus(db, pid2, 6, 30, 1);
 
     expect(advanceRound()).toBe(7);
     const g = getGame(db);
@@ -710,15 +744,30 @@ describe('LIA bonus + final-round flag through advanceRound (mode-aware)', () =>
   it('expert: simultaneous LIA reach raises is_final_round but grants no bonus', () => {
     const pid1 = addPlayer(db, 17, 'Egypt');
     const pid2 = addPlayer(db, 15, 'Hellas');
-    setAstLevel(db, pid1, 75);
-    setAstLevel(db, pid2, 75);
+    near(pid1, 6, true);
+    near(pid2, 6, true);
     db.exec("UPDATE game SET expert=1, current_round=6");
-    submitCensus(db, pid1, 6, 30, 1);
-    submitCensus(db, pid2, 6, 30, 1);
 
     expect(advanceRound()).toBe(7);
     const g = getGame(db);
     expect(g.is_final_round).toBe(1);
+    expect(getPlayer(db, pid1).late_iron_age_bonus).toBe(0);
+    expect(getPlayer(db, pid2).late_iron_age_bonus).toBe(0);
+  });
+
+  it('expert: after a tie, nobody gets the bonus once calamities leave one of them there', () => {
+    const pid1 = addPlayer(db, 17, 'Egypt');
+    const pid2 = addPlayer(db, 15, 'Hellas');
+    near(pid1, 6, true);
+    near(pid2, 6, true);
+    db.exec("UPDATE game SET expert=1, current_round=6");
+    expect(advanceRound()).toBe(7);
+
+    setAstLevel(db, pid2, 70); // knocked back by a calamity in the final round
+    submitCensus(db, pid1, 7, 30, 6);
+    submitCensus(db, pid2, 7, 30, 1);
+    db.exec("UPDATE game SET is_final_round=1");
+    expect(advanceRound()).toBeNull();
     expect(getPlayer(db, pid1).late_iron_age_bonus).toBe(0);
     expect(getPlayer(db, pid2).late_iron_age_bonus).toBe(0);
   });
@@ -807,7 +856,14 @@ describe('computeRoundSummary — pure-function diff', () => {
     const pre = snap({ players: [{ id: 1, ast_level: 70, late_iron_age_bonus: 0 }] });
     const post = snap({ current_round: 6, players: [{ id: 1, ast_level: 75, late_iron_age_bonus: 1 }] });
     const s = computeRoundSummary(pre, post);
-    expect(s.liaBonusGranted?.player_id).toBe(1);
+    expect(s.liaBonusGranted.map(p => p.player_id)).toEqual([1]);
+    expect(s.liaBonusBlocked).toBe(false);
+  });
+
+  it('liaBonusGranted: two arrivals from different blocks are both listed', () => {
+    const at = (ast_level: number, late_iron_age_bonus: number) => [1, 2].map(id => ({ id, ast_level, late_iron_age_bonus }));
+    const s = computeRoundSummary(snap({ players: at(70, 0) }), snap({ current_round: 6, players: at(75, 1) }));
+    expect(s.liaBonusGranted.map(p => p.player_id)).toEqual([1, 2]);
     expect(s.liaBonusBlocked).toBe(false);
   });
 
@@ -822,7 +878,7 @@ describe('computeRoundSummary — pure-function diff', () => {
     ]});
     const s = computeRoundSummary(pre, post);
     expect(s.liaArrived.length).toBe(2);
-    expect(s.liaBonusGranted).toBeNull();
+    expect(s.liaBonusGranted).toEqual([]);
     expect(s.liaBonusBlocked).toBe(true);
   });
 
@@ -856,7 +912,7 @@ describe('computeRoundSummary — pure-function diff', () => {
     expect(s.regressed).toEqual([]);
     expect(s.stayed.map(p => p.player_id)).toEqual([1]);
     expect(s.liaArrived).toEqual([]);
-    expect(s.liaBonusGranted).toBeNull();
+    expect(s.liaBonusGranted).toEqual([]);
     expect(s.liaBonusBlocked).toBe(false);
     expect(s.finalRoundTriggered).toBe(false);
     expect(s.gameEnded).toBe(false);

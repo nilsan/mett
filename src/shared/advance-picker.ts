@@ -53,6 +53,8 @@ export interface PickerOptions {
   confirmed?: number;
   /** The game is over: players only look; the GM can still correct cards. */
   over?: boolean;
+  /** Credits the player started with in every colour (startingCredits). */
+  startCredits?: number;
 }
 
 /** The orders a player can pick on the Cards tab. A–Z, Cost and VP turn
@@ -131,9 +133,9 @@ function chooserFor(c: AdvanceCard, h: HeldAdvance | undefined, round: number,
  *  tile, grouped by colour, locked or not and in any phase. Two-colour
  *  cards are listed under their first colour and drawn in both. */
 export function renderAdvancePicker(held: readonly HeldAdvance[], round: number,
-  { drafts = new Map(), confirmed = 0, over = false }: Pick<PickerOptions, 'drafts' | 'confirmed' | 'over'> = {}): string {
+  { drafts = new Map(), confirmed = 0, over = false, startCredits = 0 }: Pick<PickerOptions, 'drafts' | 'confirmed' | 'over' | 'startCredits'> = {}): string {
   const heldById = new Map(held.map(h => [h.id, h]));
-  const prices = priceList(held, round);
+  const prices = priceList(held, round, startCredits);
   const groups = sections('group', 'asc', prices).map(({ group, cards }) => {
     const buttons = cards.map(c => {
       const h = heldById.get(c.id);
@@ -149,7 +151,7 @@ export function renderAdvancePicker(held: readonly HeldAdvance[], round: number,
   return pickSummary(held, over
     ? '<strong>GM correction:</strong> tick or untick any card. The final scores follow; the A.S.T. positions stay as they are.'
     : '<strong>GM correction:</strong> tick or untick any card, also locked ones and in any phase. A card added now counts as bought this round in the buying phase, otherwise in the round before.')
-    + groups + (over ? '' : basket(held, round, confirmed >= round
+    + groups + (over ? '' : basket(held, round, startCredits, confirmed >= round
     ? { done: 'Confirmed by the player', buttons: `<button type="button" class="adv-basket-reopen">Reopen</button>` }
     : { buttons: CLEAR }));
 }
@@ -163,11 +165,11 @@ export function renderAdvancePicker(held: readonly HeldAdvance[], round: number,
  *  counted (priceList). Once the game is `over` the list only shows what the
  *  player holds. */
 export function renderCardList(held: readonly HeldAdvance[], round: number,
-  { canBuy: buyingOpen = true, drafts = new Map(), sort = 'group', dir = DEFAULT_DIR[sort], open = new Set(), confirmed = 0, over = false }: PickerOptions = {}): string {
+  { canBuy: buyingOpen = true, drafts = new Map(), sort = 'group', dir = DEFAULT_DIR[sort], open = new Set(), confirmed = 0, over = false, startCredits = 0 }: PickerOptions = {}): string {
   const canBuy = buyingOpen && !over;
   const done = confirmed >= round;
   const heldById = new Map(held.map(h => [h.id, h]));
-  const prices = priceList(held, round);
+  const prices = priceList(held, round, startCredits);
   const list = sections(sort, dir, prices).map(({ group, cards }) => {
     const rows = cards.map(c => {
       const h = heldById.get(c.id);
@@ -190,9 +192,9 @@ export function renderCardList(held: readonly HeldAdvance[], round: number,
     : done
     ? 'Your cards for this round are confirmed; ask the GM if one needs correcting. Tap a card to read it.'
     : canBuy
-    ? 'Tap Buy on the cards you buy this round, then Confirm. Prices include credits from cards bought in earlier rounds. Tap a card to read it.'
+    ? `Tap Buy on the cards you buy this round, then Confirm. Prices include ${startCredits ? `your starting credits (${startCredits} in every colour) and ` : ''}credits from cards bought in earlier rounds. Tap a card to read it.`
     : 'Cards are bought after calamities are resolved. Tap a card to read it.')
-    + list + (over ? '' : basket(held, round, done ? { done: '✓ Confirmed' }
+    + list + (over ? '' : basket(held, round, startCredits, done ? { done: '✓ Confirmed' }
       : canBuy ? { buttons: `<button type="button" class="adv-basket-confirm">Confirm</button>${CLEAR}` } : {}));
 }
 
@@ -203,10 +205,10 @@ const CLEAR = `<button type="button" class="adv-basket-clear">Clear</button>`;
  *  `done` once the purchase is confirmed (shown even if the GM has since
  *  removed the cards, so the GM can always reopen it). It sits at the bottom of the screen
  *  while the player scrolls the cards. */
-function basket(held: readonly HeldAdvance[], round: number, { buttons = '', done }: { buttons?: string; done?: string }): string {
+function basket(held: readonly HeldAdvance[], round: number, startCredits: number, { buttons = '', done }: { buttons?: string; done?: string }): string {
   const fresh = held.filter(h => h.round === round && ADVANCE_BY_ID.has(h.id));
   if (!fresh.length && !done) return '';
-  const cost = purchaseCost(held, round).total;
+  const cost = purchaseCost(held, round, startCredits).total;
   const vp = fresh.reduce((sum, h) => sum + ADVANCE_BY_ID.get(h.id)!.vp, 0);
   const names = fresh.map(h => ADVANCE_BY_ID.get(h.id)!)
     .map(c => `<span class="adv-basket-card adv-${c.groups[0]}">${escapeHtml(c.name)}</span>`).join(' · ');
@@ -240,13 +242,13 @@ export function nextAgeCardRequirement({ level, civNumber, expert, playerCount }
   return null;
 }
 
-/** Above the cards: the colour credits the player's cards give, unlabelled to
- *  fit one line on a phone (and what this
+/** Above the cards: the player's colour credits, starting ones included,
+ *  unlabelled to fit one line on a phone (and what this
  *  round's cards add from next round), and the cards the next age asks for,
  *  counting this round's cards, so the player need not switch tabs. */
-export function renderCardOverview(held: readonly HeldAdvance[], round: number, ast?: AstStanding): string {
-  const now = colourCredits(held, round);
-  const next = colourCredits(held);
+export function renderCardOverview(held: readonly HeldAdvance[], round: number, ast?: AstStanding, startCredits = 0): string {
+  const now = colourCredits(held, round, startCredits);
+  const next = colourCredits(held, Infinity, startCredits);
   const chips = ADVANCE_GROUPS.map(g => `<span class="adv-credit-total adv-${g}"><span class="adv-credit-name">${GROUP_LABEL[g]}</span> <strong>${now[g]}</strong>`
     + (next[g] > now[g] ? ` → ${next[g]}` : '') + `</span>`).join('');
   const credits = `<p class="adv-credit-totals" aria-label="Colour credits">${chips}</p>`;

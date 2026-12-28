@@ -1,9 +1,4 @@
 (() => {
-  // src/shared/html.ts
-  function escapeHtml(s) {
-    return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  }
-
   // src/shared/advances.ts
   var ADVANCE_GROUPS = ["science", "arts", "crafts", "civics", "religion"];
   var ADVANCES = [
@@ -79,8 +74,11 @@
     }
     return t;
   }
-  function colourCredits(held, round = Infinity, catalogue = ADVANCE_BY_ID) {
-    const total = { science: 0, arts: 0, crafts: 0, civics: 0, religion: 0 };
+  function startingCredits(playerCount) {
+    return { 3: 10, 4: 5, 5: 10, 6: 5, 12: 5 }[playerCount] ?? 0;
+  }
+  function colourCredits(held, round = Infinity, start = 0, catalogue = ADVANCE_BY_ID) {
+    const total = { science: start, arts: start, crafts: start, civics: start, religion: start };
     for (const h of held) {
       const card = catalogue.get(h.id);
       if (!card || h.round >= round)
@@ -90,12 +88,12 @@
     }
     return total;
   }
-  function advanceCost(cardId, held, round, catalogue = ADVANCE_BY_ID) {
+  function advanceCost(cardId, held, round, start = 0, catalogue = ADVANCE_BY_ID) {
     const card = catalogue.get(cardId);
     if (!card)
       throw new Error(`Unknown advance: ${cardId}`);
     const others = held.filter((h) => h.id !== cardId);
-    const groupCredit = colourCredits(others, round, catalogue);
+    const groupCredit = colourCredits(others, round, start, catalogue);
     let special = 0;
     for (const h of others) {
       if (h.round < round)
@@ -108,9 +106,9 @@
   var ANATOMY_ID = "anatomy";
   var LIBRARY_DISCOUNT = 40;
   var ANATOMY_FREE_BELOW = 100;
-  function purchaseCost(held, round, catalogue = ADVANCE_BY_ID) {
+  function purchaseCost(held, round, start = 0, catalogue = ADVANCE_BY_ID) {
     const fresh = held.filter((h) => h.round === round && catalogue.has(h.id)).map((h) => h.id);
-    const prices = new Map(fresh.map((id) => [id, advanceCost(id, held, round, catalogue)]));
+    const prices = new Map(fresh.map((id) => [id, advanceCost(id, held, round, start, catalogue)]));
     const anatomyPicks = fresh.includes(ANATOMY_ID) ? fresh.filter((id) => id !== ANATOMY_ID && catalogue.get(id).groups.includes("science") && catalogue.get(id).cost < ANATOMY_FREE_BELOW) : [];
     let best = { saving: 0, free: undefined, library: undefined };
     for (const free of [undefined, ...anatomyPicks]) {
@@ -135,17 +133,22 @@
       prices.set(best.library, Math.max(0, prices.get(best.library) - LIBRARY_DISCOUNT));
     return { total: [...prices.values()].reduce((a, b) => a + b, 0), prices };
   }
-  function priceList(held, round) {
-    const now = purchaseCost(held, round);
+  function priceList(held, round, start = 0) {
+    const now = purchaseCost(held, round, start);
     const out = new Map;
     for (const c of ADVANCES) {
       const h = held.find((x) => x.id === c.id);
       if (h)
         out.set(c.id, h.round < round ? c.cost : now.prices.get(c.id) ?? c.cost);
       else
-        out.set(c.id, purchaseCost([...held, { id: c.id, round }], round).total - now.total);
+        out.set(c.id, purchaseCost([...held, { id: c.id, round }], round, start).total - now.total);
     }
     return out;
+  }
+
+  // src/shared/html.ts
+  function escapeHtml(s) {
+    return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   }
 
   // src/shared/calamities.ts
@@ -276,9 +279,9 @@
       return renderChooser(c, drafts.get(c.id) ?? h.choice ?? {});
     return `<button type="button" class="adv-choice-change" data-choice-change="${c.id}">Change colours</button>`;
   }
-  function renderAdvancePicker(held, round, { drafts = new Map, confirmed = 0, over = false } = {}) {
+  function renderAdvancePicker(held, round, { drafts = new Map, confirmed = 0, over = false, startCredits = 0 } = {}) {
     const heldById = new Map(held.map((h) => [h.id, h]));
-    const prices = priceList(held, round);
+    const prices = priceList(held, round, startCredits);
     const groups = sections("group", "asc", prices).map(({ group, cards }) => {
       const buttons = cards.map((c) => {
         const h = heldById.get(c.id);
@@ -287,14 +290,14 @@
       }).join("");
       return section(group, `<div class="adv-pick-grid">${buttons}</div>`);
     }).join("");
-    return pickSummary(held, over ? "<strong>GM correction:</strong> tick or untick any card. The final scores follow; the A.S.T. positions stay as they are." : "<strong>GM correction:</strong> tick or untick any card, also locked ones and in any phase. A card added now counts as bought this round in the buying phase, otherwise in the round before.") + groups + (over ? "" : basket(held, round, confirmed >= round ? { done: "Confirmed by the player", buttons: `<button type="button" class="adv-basket-reopen">Reopen</button>` } : { buttons: CLEAR }));
+    return pickSummary(held, over ? "<strong>GM correction:</strong> tick or untick any card. The final scores follow; the A.S.T. positions stay as they are." : "<strong>GM correction:</strong> tick or untick any card, also locked ones and in any phase. A card added now counts as bought this round in the buying phase, otherwise in the round before.") + groups + (over ? "" : basket(held, round, startCredits, confirmed >= round ? { done: "Confirmed by the player", buttons: `<button type="button" class="adv-basket-reopen">Reopen</button>` } : { buttons: CLEAR }));
   }
   var CLEAR = `<button type="button" class="adv-basket-clear">Clear</button>`;
-  function basket(held, round, { buttons = "", done }) {
+  function basket(held, round, startCredits, { buttons = "", done }) {
     const fresh = held.filter((h) => h.round === round && ADVANCE_BY_ID.has(h.id));
     if (!fresh.length && !done)
       return "";
-    const cost = purchaseCost(held, round).total;
+    const cost = purchaseCost(held, round, startCredits).total;
     const vp = fresh.reduce((sum, h) => sum + ADVANCE_BY_ID.get(h.id).vp, 0);
     const names = fresh.map((h) => ADVANCE_BY_ID.get(h.id)).map((c) => `<span class="adv-basket-card adv-${c.groups[0]}">${escapeHtml(c.name)}</span>`).join(" · ");
     return `<div class="adv-basket" role="status"><div class="adv-basket-text">` + (fresh.length ? `<p>${done ? "Bought" : "Buying"} this round: <strong>${fresh.length}</strong> ${fresh.length === 1 ? "card" : "cards"}` + ` · <strong class="adv-basket-cost">${cost}</strong> · <span class="adv-basket-vp">+${vp} VP</span></p>` + `<p class="adv-basket-names">${names}</p>` : "<p>No cards bought this round</p>") + `</div>` + (done ? `<p class="adv-basket-done">${done}</p>` : "") + (buttons ? `<div class="adv-basket-buttons">${buttons}</div>` : "") + `</div>`;
@@ -714,7 +717,7 @@
     const renderGmCards = () => {
       if (!gmPicker || !gmState || !gmDialog?.open)
         return;
-      gmPicker.innerHTML = renderAdvancePicker(gmState.advances[gmPlayer] ?? [], gmState.game.current_round, { drafts: gmDrafts, over: !gmState.game.active, confirmed: gmState.players.find((p) => p.id === gmPlayer)?.cards_confirmed ?? 0 });
+      gmPicker.innerHTML = renderAdvancePicker(gmState.advances[gmPlayer] ?? [], gmState.game.current_round, { drafts: gmDrafts, over: !gmState.game.active, startCredits: startingCredits(gmState.players.length), confirmed: gmState.players.find((p) => p.id === gmPlayer)?.cards_confirmed ?? 0 });
     };
     if (gmDialog && gmPicker) {
       bindPicker(gmPicker, {

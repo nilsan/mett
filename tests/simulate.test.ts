@@ -58,7 +58,7 @@ import { _setBackupDir } from '../src/services/backup.js';
 import { LIA_THRESHOLD, MAX_CITIES, MAX_POPULATION } from '../src/models/ast.js';
 import api from '../src/routes/api.js';
 import {
-  ADVANCES, ADVANCE_BY_ID, ADVANCE_GROUPS, MILITARY_ID, WONDER_ID, advanceFlags, advanceTotals, purchaseCost,
+  ADVANCES, ADVANCE_BY_ID, ADVANCE_GROUPS, MILITARY_ID, WONDER_ID, advanceFlags, advanceTotals, purchaseCost, startingCredits,
   type CreditChoice, type HeldAdvance,
 } from '../src/shared/advances.js';
 import pages from '../src/routes/pages.js';
@@ -180,7 +180,8 @@ async function buyCards(empires: Empire[], random: () => number, round: number):
     let budget = e.treasury + Math.round(e.skill * (20 + e.cities * 15 + random() * 50));
     e.spent = 0;
     const before = e.held.slice();
-    const price = (id: string) => purchaseCost([...e.held, { id, round }], round).total - purchaseCost(e.held, round).total;
+    const start = startingCredits(empires.length);
+    const price = (id: string) => purchaseCost([...e.held, { id, round }], round, start).total - purchaseCost(e.held, round, start).total;
     for (;;) {
       const owned = new Set(e.held.map(h => h.id));
       const affordable = ADVANCES.filter(c => !owned.has(c.id) && price(c.id) <= budget);
@@ -193,7 +194,7 @@ async function buyCards(empires: Empire[], random: () => number, round: number):
           .sort((a, b) => a.score - b.score)[0]!.c;
       budget -= price(want.id);
       e.held.push({ id: want.id, round });
-      e.spent = purchaseCost(e.held, round).total;
+      e.spent = purchaseCost(e.held, round, start).total;
       if (random() < 0.3) break; // saving up
     }
     e.treasury = Math.round(budget * 0.5);
@@ -293,7 +294,7 @@ async function playRound(empires: Empire[], random: () => number, round: number,
 }
 
 /** Advance the round and check every invariant against the state before. */
-async function advanceAndCheck(before: FullState, bonusHolder: { id: number | null }, empires: Empire[]): Promise<FullState> {
+async function advanceAndCheck(before: FullState, bonus: { holders: number[] }, empires: Empire[]): Promise<FullState> {
   const expert = before.game.expert === 1;
   await post('/api/game/round/next');
   const after = await state();
@@ -307,16 +308,16 @@ async function advanceAndCheck(before: FullState, bonusHolder: { id: number | nu
     expect(now.ast_level, `${p.civ_name} in round ${before.game.current_round}`).toBe(p.ast_level + step[status as keyof typeof step]);
   }
 
-  // Late Iron Age bonus: at most one holder, never moves, only to a lone
-  // first arrival.
+  // Late Iron Age bonus: never moves, only to a lone first arrival, or from
+  // 12 empires up to exactly two from different blocks.
   const holders = after.players.filter(p => p.late_iron_age_bonus === 1).map(p => p.id);
-  expect(holders.length).toBeLessThanOrEqual(1);
   const atLia = after.players.filter(p => p.ast_level >= LIA_THRESHOLD);
-  if (bonusHolder.id !== null) {
-    expect(holders).toEqual([bonusHolder.id]);
-  } else if (atLia.length === 1) {
-    expect(holders).toEqual([atLia[0]!.id]);
-    bonusHolder.id = atLia[0]!.id;
+  const twoBlocks = after.players.length >= 12 && atLia.length === 2 && atLia[0]!.region !== atLia[1]!.region;
+  if (bonus.holders.length) {
+    expect(holders).toEqual(bonus.holders);
+  } else if (atLia.length === 1 || twoBlocks) {
+    expect(holders).toEqual(atLia.map(p => p.id));
+    bonus.holders = holders;
   } else {
     expect(holders).toEqual([]);
   }
@@ -349,7 +350,7 @@ async function advanceAndCheck(before: FullState, bonusHolder: { id: number | nu
 async function playGame(seed: number, undoInRound: number): Promise<{ rounds: number; final: FullState }> {
   const random = rng(seed);
   const empires = makeEmpires(await state(), random);
-  const bonusHolder = { id: null as number | null };
+  const bonus = { holders: [] as number[] };
   let s = await state();
   await pagesRender(s);
   while (s.game.active) {
@@ -374,10 +375,10 @@ async function playGame(seed: number, undoInRound: number): Promise<{ rounds: nu
         await post(`/api/players/${buyer.id}/advances`, { ids }, true);
         checkCards(await state(), empires);
       }
-      s = await advanceAndCheck(before, bonusHolder, empires);
+      s = await advanceAndCheck(before, bonus, empires);
       expect(snapshot(s)).toEqual(first);
     } else {
-      s = await advanceAndCheck(before, bonusHolder, empires);
+      s = await advanceAndCheck(before, bonus, empires);
     }
   }
   return { rounds: s.game.current_round, final: s };

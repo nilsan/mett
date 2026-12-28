@@ -18,7 +18,7 @@ import { describe, it, expect, beforeEach } from 'bun:test';
 import { Hono } from 'hono';
 
 import { makeMinimalDb as makeDb } from './_helpers.js';
-import { _setTestDb } from '../src/services/db.js';
+import { _setTestDb, getDb } from '../src/services/db.js';
 import { setAdminPassword, createAdminSession } from '../src/db.js';
 import type { Database } from 'bun:sqlite';
 import api from '../src/routes/api.js';
@@ -797,6 +797,23 @@ describe('API input validation', () => {
   it('debug/set-round rejects a non-positive round', async () => {
     expect((await jsonReq(app, 'POST', '/api/debug/set-round', { round: 'x' }, ADMIN)).status).toBe(400);
     expect((await jsonReq(app, 'POST', '/api/debug/set-round', { round: 0 }, ADMIN)).status).toBe(400);
+  });
+
+  it('granting the LIA bonus takes it from others, but from 12 players up each block keeps its own', async () => {
+    const holders = async (total: number) => {
+      const players = Array.from({ length: total }, (_, i) => ({ civ_id: i + 1, name: `P${i}`, region: i % 2 ? 'east' : 'west' }));
+      await jsonReq(app, 'POST', '/api/game/reset', {}, ADMIN);
+      expect((await jsonReq(app, 'POST', '/api/game/start', { expert: 1, players }, ADMIN)).status).toBe(200);
+      getDb().exec('UPDATE players SET ast_level=75');
+      const ids = getDb().query<{ id: number }, []>('SELECT id FROM players ORDER BY civ_id').all().map(p => p.id);
+      // West, east, then a second west empire.
+      for (const i of [0, 1, 2]) {
+        expect((await jsonReq(app, 'POST', `/api/players/${ids[i]}/late-iron-age-bonus`, { grant: true }, ADMIN)).status).toBe(200);
+      }
+      return getDb().query<{ id: number }, []>('SELECT id FROM players WHERE late_iron_age_bonus=1').all().map(p => ids.indexOf(p.id)).sort();
+    };
+    expect(await holders(11)).toEqual([2]);
+    expect(await holders(12)).toEqual([1, 2]);
   });
 
   it('LIA bonus toggle requires a boolean grant', async () => {

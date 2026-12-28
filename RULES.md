@@ -63,6 +63,14 @@ Players pick the cards they buy on their own page. The requirements and the scor
 
 The VP total in advances follows from the cards, and so do Military, Wonder of the World and the special abilities.
 
+Prices are shown after credits. Besides the credits from cards bought in earlier rounds, every player starts with credit tokens in each of the five colours, depending on the number of players:
+
+| Players | Starting credits |
+|---|---|
+| 3 or 5 | 10 of each colour |
+| 4, 6 or 12 | 5 of each colour |
+| Any other number | None |
+
 ### Empires with a different A.S.T. row
 
 Some empires have a longer Stone Age or Early Bronze Age, as printed on the A.S.T. me[tt] knows each empire's row:
@@ -99,7 +107,7 @@ The game master can set any empire's A.S.T. square by hand on the admin page, an
 
 **Expert:** "After one or more players have first entered the Late Iron Age, 1 additional game turn is played. After this turn the game ends." me[tt] announces the final round on the board and the admin page, and ends the game after it. If a calamity regression during the final round takes every empire back out of the Late Iron Age, the final round is called off and the game goes on.
 
-**Late Iron Age bonus:** "At Victory Determination, if a single player has moved their A.S.T.-marker into the first of the two Late Iron Age era columns, this player receives the A.S.T. Bonus of 5 Victory Points, regardless of what happens in the final game turn." me[tt] gives the 5 VP to an empire that enters the Late Iron Age first and alone. If two or more arrive in the same round, nobody gets it, and nobody who arrives later can. The round summary on the admin page says which happened, and the game master can grant or remove the bonus by hand.
+**Late Iron Age bonus:** "At Victory Determination, if a single player has moved their A.S.T.-marker into the first of the two Late Iron Age era columns, this player receives the A.S.T. Bonus of 5 Victory Points, regardless of what happens in the final game turn." me[tt] gives the 5 VP to an empire that enters the Late Iron Age first and alone. If two or more arrive in the same round, nobody gets it, and nobody who arrives later can. With 12–18 players there is one exception: "If exactly 2 players, from different blocks, achieve this simultaneously, they both get the A.S.T. Bonus of 5 Victory Points." The round summary on the admin page says which happened, and the game master can grant or remove the bonus by hand.
 
 ---
 
