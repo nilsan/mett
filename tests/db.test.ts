@@ -50,7 +50,7 @@ describe('initDb', () => {
   it('fresh DB: current schema, latest version, all civs, hashed default password', () => {
     const db = new Database(':memory:');
     initDb(db);
-    expect(userVersion(db)).toBe(4);
+    expect(userVersion(db)).toBe(5);
     expect(tableExists(db, 'ast_levels')).toBe(false);
     expect(tableExists(db, 'admin_sessions')).toBe(true);
     expect(tableExists(db, 'player_advances')).toBe(true);
@@ -64,7 +64,7 @@ describe('initDb', () => {
     db.exec("ALTER TABLE game ADD COLUMN admin_password TEXT; UPDATE game SET admin_password='hunter2'");
     initDb(db);
 
-    expect(userVersion(db)).toBe(4);
+    expect(userVersion(db)).toBe(5);
     expect(tableExists(db, 'ast_levels')).toBe(false);
     expect(tableExists(db, 'player_advances')).toBe(true);
     expect(columns(db, 'players')).toEqual(expect.arrayContaining(
@@ -101,7 +101,7 @@ describe('initDb', () => {
     initDb(db);
     const before = db.query<{ admin_password: string }, []>('SELECT admin_password FROM game').get()!.admin_password;
     initDb(db);
-    expect(userVersion(db)).toBe(4);
+    expect(userVersion(db)).toBe(5);
     expect(db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM civs').get()!.n).toBe(CIVS.length);
     // The stored hash is not re-seeded on a second boot.
     expect(db.query<{ admin_password: string }, []>('SELECT admin_password FROM game').get()!.admin_password).toBe(before);

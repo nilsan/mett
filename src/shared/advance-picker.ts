@@ -10,12 +10,14 @@
 import { escapeHtml } from './html.js';
 import type { Region } from '../types.js';
 import {
-  ADVANCE_BY_ID, ADVANCE_GROUPS, advanceLocked, advanceTotals, advancesFor, colourCredits, creditChoiceOpen, hasSpecialAbility,
+  ADVANCE_BY_ID, ADVANCE_GROUPS, advanceLocked, advanceTotals, advancesFor, colourCredits, creditChoiceOpen, freeCardChoices, hasSpecialAbility,
   isPerRoundChoice, nothingToGiveUp, perRoundCreditsLeft, priceList, purchaseCost,
-  type AdvanceCard, type AdvanceGroup, type CreditChoice, type HeldAdvance,
+  type AdvanceCard, type AdvanceGroup, type CreditChoice, type FreeCardOffer, type HeldAdvance,
 } from './advances.js';
 import { ADVANCE_TEXT } from './advance-text.js';
 import { FAR_EAST_TEXT } from './far-east-text.js';
+import { SILK_ROAD_NOTES } from './silk-road-text.js';
+import { BLOCK_LABEL } from './blocks.js';
 import { cardCalamities } from './calamities.js';
 import { AST_LEVELS, advancesOfTier, civAgeOfLevel, getAdvanceRequirement, requirementParts, type AgeReqPart } from './ast-pure.js';
 
@@ -80,6 +82,10 @@ export interface PickerOptions {
   startCredits?: number;
   /** The player's block, which decides the cards on offer. */
   region?: Region;
+  /** Primal Philosophy's free card, for a player who has it (freeCardOffer). */
+  freeCard?: FreeCardOffer | null;
+  /** The Far East plays with West or East (mixesCardSets): some cards differ. */
+  mixed?: boolean;
 }
 
 /** The orders a player can pick on the Cards tab. A–Z, Cost and VP turn
@@ -165,6 +171,37 @@ function chooserFor(c: AdvanceCard, h: HeldAdvance | undefined, round: number,
   return `<button type="button" class="adv-choice-change" data-choice-change="${c.id}">Change colours</button>`;
 }
 
+/** Primal Philosophy above the cards: which card to take for free, the one
+ *  taken, or why there is none this round. */
+function freeCardPanel(held: readonly HeldAdvance[], round: number, offer: FreeCardOffer,
+  o: { canBuy: boolean; done: boolean; region?: Region; mixed: boolean; chooser: (c: AdvanceCard, h: HeldAdvance) => string }): string {
+  const box = (inner: string) => `<div class="adv-free" role="group" aria-label="Primal Philosophy">${inner}</div>`;
+  const say = (text: string) => `<p class="adv-choice-intro"><strong>Primal Philosophy</strong>: ${text}</p>`;
+  const taken = held.find(h => h.free && h.round === round);
+  if (taken) {
+    const c = ADVANCE_BY_ID.get(taken.id)!;
+    return box(say(`<strong class="adv-basket-card adv-${c.groups[0]}">${escapeHtml(c.name)}</strong> is your free card this round. Its colour credits already count in the prices below.`)
+      + o.chooser(c, taken)
+      + (o.canBuy && !o.done ? '<button type="button" class="adv-choice-change" data-free-card="">Pick another card, or none</button>' : ''));
+  }
+  const choices = freeCardChoices(held, round, o.region);
+  if (o.done || !choices.length) return '';
+  const where = o.mixed && o.region ? ` in the ${BLOCK_LABEL[o.region]} block` : '';
+  if (!offer.open) {
+    const shown = offer.rivals.slice(0, 3).map(r => `${escapeHtml(r.name)} has ${r.count}`);
+    const more = offer.rivals.length - shown.length;
+    return box(say(`no free card this round. You get one when you alone have the fewest Advances${where}. You have ${offer.mine}; ${[...shown, ...(more ? [`${more} more ${more === 1 ? 'player has' : 'players have'} ${offer.mine} or fewer`] : [])].join(', ')}.`));
+  }
+  const why = `you alone have the fewest Advances${where} (${offer.mine})`;
+  if (!o.canBuy) return box(say(`${why}, so you can take one 1 VP card for free after calamities.`));
+  const tiles = choices.map(c => `<button type="button" class="adv-pick adv-${c.groups[0]}${dual(c)}" data-free-card="${c.id}">`
+    + `<span class="adv-pick-name">${escapeHtml(c.name)}</span>`
+    + `<span class="adv-pick-meta"><s>${c.cost}</s> free · ${ADVANCE_GROUPS.filter(g => c.credits[g]).map(g => `${c.credits[g]} ${GROUP_LABEL[g]}`).join(', ')}`
+    + `${c.choiceCredits ? `, ${c.choiceCredits} of your choice` : ''}</span></button>`).join('');
+  return box(say(`${why}. <strong>Take one of these for free.</strong> The credits it gives count at once, so pick it before you buy other cards.`)
+    + `<div class="adv-pick-grid">${tiles}</div>`);
+}
+
 /** The GM's card correction on the admin page: every card as a tap-to-toggle
  *  tile, grouped by colour, locked or not and in any phase. Two-colour
  *  cards are listed under their first colour and drawn in both. */
@@ -179,7 +216,7 @@ export function renderAdvancePicker(held: readonly HeldAdvance[], round: number,
       const cls = `adv-pick adv-${c.groups[0]}${dual(c)}${h ? ' adv-held' : ''}`;
       return `<button type="button" class="${cls}" data-advance="${c.id}" aria-pressed="${!!h}">`
         + `<span class="adv-pick-name">${escapeHtml(c.name)}</span>`
-        + `<span class="adv-pick-meta">${priceHtml(c, prices.get(c.id)!)} · ${c.vp} VP${h && h.round === round ? ' · <em>new</em>' : ''}</span>`
+        + `<span class="adv-pick-meta">${priceHtml(c, prices.get(c.id)!)} · ${c.vp} VP${h && h.round === round ? ` · <em>${h.free ? 'free' : 'new'}</em>` : ''}</span>`
         + `</button>`
         + chooserFor(c, h, round, drafts, true, held, startCredits);
     }).join('');
@@ -202,7 +239,7 @@ export function renderAdvancePicker(held: readonly HeldAdvance[], round: number,
  *  counted (priceList). Once the game is `over` the list only shows what the
  *  player holds. */
 export function renderCardList(held: readonly HeldAdvance[], round: number,
-  { canBuy: buyingOpen = true, drafts = new Map(), sort = 'group', dir = DEFAULT_DIR[sort], open = new Set(), confirmed = 0, over = false, startCredits = 0, region }: PickerOptions = {}): string {
+  { canBuy: buyingOpen = true, drafts = new Map(), sort = 'group', dir = DEFAULT_DIR[sort], open = new Set(), confirmed = 0, over = false, startCredits = 0, region, freeCard = null, mixed = false }: PickerOptions = {}): string {
   const all = advancesFor(region);
   const canBuy = buyingOpen && !over;
   const done = confirmed >= round;
@@ -215,16 +252,19 @@ export function renderCardList(held: readonly HeldAdvance[], round: number,
       const action = h && !(fresh && canBuy)
         ? `<span class="adv-ref-held">✓ ${h.round === round ? 'Bought' : 'Owned'}</span>`
         : canBuy && !done
-        ? `<button type="button" class="adv-buy" data-advance="${c.id}" aria-pressed="${fresh}"${fresh ? ' title="Tap to undo"' : ''}>${fresh ? '✓ Buying' : 'Buy'}</button>`
+        ? `<button type="button" class="adv-buy" data-advance="${c.id}" aria-pressed="${fresh}"${fresh ? ' title="Tap to undo"' : ''}>${fresh ? h.free ? '✓ Free' : '✓ Buying' : 'Buy'}</button>`
         : '';
       return `<details class="adv-ref-item adv-${c.groups[0]}${dual(c)}${h ? ' adv-held' : ''}" data-advance-ref="${c.id}"${open.has(c.id) ? ' open' : ''}>`
         + `<summary><span class="adv-ref-name">${escapeHtml(c.name)}</span>`
         + `<span class="adv-ref-end"><span class="adv-ref-meta">${priceHtml(c, prices.get(c.id)!)} · ${c.vp} VP</span>${action}</span>`
-        + `</summary>${cardBody(c, h)}</details>`
-        + (over ? '' : chooserFor(c, h, round, drafts, false, held, startCredits, confirmed));
+        + `</summary>${cardBody(c, h, mixed)}</details>`
+        + (over || (freeCard && h?.free && h.round === round) ? '' : chooserFor(c, h, round, drafts, false, held, startCredits, confirmed));
     }).join('');
     return section(group, `<div class="adv-ref-list">${rows}</div>`);
   }).join('');
+  const free = freeCard && !over ? freeCardPanel(held, round, freeCard, { canBuy, done, region, mixed,
+    chooser: (c, h) => chooserFor(c, h, round, drafts, false, held, startCredits, confirmed) }) : '';
+  const freeLeft = canBuy && !done && !!freeCard?.open && !held.some(h => h.free && h.round === round) && !!freeCardChoices(held, round, region).length;
   return pickSummary(held, over
     ? 'The game is over. Check that your cards are right; the GM can correct them. Tap a card to read it.'
     : done
@@ -232,8 +272,8 @@ export function renderCardList(held: readonly HeldAdvance[], round: number,
     : canBuy
     ? `Tap Buy on the cards you buy this round, then Confirm. Prices include ${startCredits ? `your starting credits (${startCredits} in every colour) and ` : ''}credits from cards bought in earlier rounds. Tap a card to read it.`
     : 'Cards are bought after calamities are resolved. Tap a card to read it.')
-    + list + (over ? '' : basket(held, round, startCredits, done ? { done: '✓ Confirmed' }
-      : canBuy ? { buttons: `<button type="button" class="adv-basket-confirm">Confirm</button>${CLEAR}` } : {}));
+    + free + list + (over ? '' : basket(held, round, startCredits, done ? { done: '✓ Confirmed' }
+      : canBuy ? { buttons: `<button type="button" class="adv-basket-confirm"${freeLeft ? ' data-free-left' : ''}>Confirm</button>${CLEAR}` } : {}));
 }
 
 const CLEAR = `<button type="button" class="adv-basket-clear">Clear</button>`;
@@ -249,7 +289,7 @@ function basket(held: readonly HeldAdvance[], round: number, startCredits: numbe
   const cost = purchaseCost(held, round, startCredits).total;
   const vp = fresh.reduce((sum, h) => sum + ADVANCE_BY_ID.get(h.id)!.vp, 0);
   const names = fresh.map(h => ADVANCE_BY_ID.get(h.id)!)
-    .map(c => `<span class="adv-basket-card adv-${c.groups[0]}">${escapeHtml(c.name)}</span>`).join(' · ');
+    .map(c => `<span class="adv-basket-card adv-${c.groups[0]}">${escapeHtml(c.name)}</span>${held.some(h => h.free && h.id === c.id) ? ' (free)' : ''}`).join(' · ');
   return `<div class="adv-basket" role="status"><div class="adv-basket-text">`
     + (fresh.length
       ? `<p>${done ? 'Bought' : 'Buying'} this round: <strong>${fresh.length}</strong> ${fresh.length === 1 ? 'card' : 'cards'}`
@@ -328,7 +368,7 @@ const line = (label: string, items: string[]) => items.length
  *  attributes, calamities, colour credits, the player's own colour split,
  *  the credit to a named card, the named cards that credit this one, and
  *  when the player bought it. */
-function cardBody(c: AdvanceCard, held?: HeldAdvance): string {
+function cardBody(c: AdvanceCard, held?: HeldAdvance, mixed = false): string {
   const text = ADVANCE_TEXT[c.id] ?? FAR_EAST_TEXT[c.id] ?? [];
   const attrs = text.map((t, i) => `<p>${i === 0 && hasSpecialAbility(c.id) ? '<strong>Special ability:</strong> ' : ''}${escapeHtml(t)}</p>`).join('');
   const cals = cardCalamities(c.id).map(e => `<p class="adv-ref-cal cal-${e.effect}">`
@@ -342,7 +382,9 @@ function cardBody(c: AdvanceCard, held?: HeldAdvance): string {
     : `${c.choiceCredits}, chosen once`;
   // A credit to or from a named card is in that card's colour (its first
   // colour, where it is listed).
+  const note = mixed && SILK_ROAD_NOTES[c.id];
   return attrs + cals
+    + (note ? `<p><strong>With the blocks combined:</strong> ${escapeHtml(note)}</p>` : '')
     + line('Credits', ADVANCE_GROUPS.filter(g => c.credits[g]).map(g => credit(g, `${c.credits[g]} ${GROUP_LABEL[g]}`)))
     + (c.choiceCredits ? line('Credits of your choice', chosen.length ? chosen : [unchosen]) : '')
     + line('Card credit', Object.entries(c.special).flatMap(([id, n]) => {
@@ -350,5 +392,5 @@ function cardBody(c: AdvanceCard, held?: HeldAdvance): string {
       return to ? [credit(to.groups[0]!, `${n} to ${to.name}`)] : [];
     }))
     + line('Cheaper with', (CREDITS_FROM.get(c.id) ?? []).map(({ from, n }) => credit(from.groups[0]!, `${from.name} −${n}`)))
-    + (held ? `<p class="adv-ref-bought">Bought in round ${held.round}</p>` : '');
+    + (held ? `<p class="adv-ref-bought">${held.free ? 'Free with Primal Philosophy' : 'Bought'} in round ${held.round}</p>` : '');
 }

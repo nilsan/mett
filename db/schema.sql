@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS player_advances (
   advance_id  TEXT    NOT NULL,     -- AdvanceCard.id
   round       INTEGER NOT NULL,     -- round bought; credits apply from the next round
   credit_choice TEXT,               -- Monument / Written Record: JSON {group: amount}, chosen once
+  free        INTEGER NOT NULL DEFAULT 0,  -- 1 = taken for free with Primal Philosophy; credits apply from the same round
   PRIMARY KEY (player_id, advance_id)
 );
 

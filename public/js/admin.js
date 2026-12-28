@@ -161,7 +161,7 @@
     const total = { science: start, arts: start, crafts: start, civics: start, religion: start };
     for (const h of held) {
       const card = catalogue.get(h.id);
-      if (!card || h.round >= round)
+      if (!card || !(h.round < round || h.free && h.round === round))
         continue;
       for (const g of ADVANCE_GROUPS)
         total[g] += (card.credits[g] ?? 0) + (h.choice?.[g] ?? 0);
@@ -190,7 +190,8 @@
   var ANATOMY_FREE_BELOW = 100;
   function purchaseCost(held, round, start = 0, catalogue = ADVANCE_BY_ID) {
     const fresh = held.filter((h) => h.round === round && catalogue.has(h.id)).map((h) => h.id);
-    const prices = new Map(fresh.map((id) => [id, advanceCost(id, held, round, start, catalogue)]));
+    const taken = new Set(held.filter((h) => h.free).map((h) => h.id));
+    const prices = new Map(fresh.map((id) => [id, taken.has(id) ? 0 : advanceCost(id, held, round, start, catalogue)]));
     const anatomyPicks = fresh.includes(ANATOMY_ID) ? fresh.filter((id) => id !== ANATOMY_ID && catalogue.get(id).groups.includes("science") && catalogue.get(id).cost < ANATOMY_FREE_BELOW) : [];
     let best = { saving: 0, free: undefined, library: undefined };
     for (const free of [undefined, ...anatomyPicks]) {
@@ -618,7 +619,7 @@
       const buttons = cards.map((c) => {
         const h = heldById.get(c.id);
         const cls = `adv-pick adv-${c.groups[0]}${dual(c)}${h ? " adv-held" : ""}`;
-        return `<button type="button" class="${cls}" data-advance="${c.id}" aria-pressed="${!!h}">` + `<span class="adv-pick-name">${escapeHtml(c.name)}</span>` + `<span class="adv-pick-meta">${priceHtml(c, prices.get(c.id))} · ${c.vp} VP${h && h.round === round ? " · <em>new</em>" : ""}</span>` + `</button>` + chooserFor(c, h, round, drafts, true, held, startCredits);
+        return `<button type="button" class="${cls}" data-advance="${c.id}" aria-pressed="${!!h}">` + `<span class="adv-pick-name">${escapeHtml(c.name)}</span>` + `<span class="adv-pick-meta">${priceHtml(c, prices.get(c.id))} · ${c.vp} VP${h && h.round === round ? ` · <em>${h.free ? "free" : "new"}</em>` : ""}</span>` + `</button>` + chooserFor(c, h, round, drafts, true, held, startCredits);
       }).join("");
       return section(group, `<div class="adv-pick-grid">${buttons}</div>`);
     }).join("");
@@ -631,7 +632,7 @@
       return "";
     const cost = purchaseCost(held, round, startCredits).total;
     const vp = fresh.reduce((sum, h) => sum + ADVANCE_BY_ID.get(h.id).vp, 0);
-    const names = fresh.map((h) => ADVANCE_BY_ID.get(h.id)).map((c) => `<span class="adv-basket-card adv-${c.groups[0]}">${escapeHtml(c.name)}</span>`).join(" · ");
+    const names = fresh.map((h) => ADVANCE_BY_ID.get(h.id)).map((c) => `<span class="adv-basket-card adv-${c.groups[0]}">${escapeHtml(c.name)}</span>${held.some((h) => h.free && h.id === c.id) ? " (free)" : ""}`).join(" · ");
     return `<div class="adv-basket" role="status"><div class="adv-basket-text">` + (fresh.length ? `<p>${done ? "Bought" : "Buying"} this round: <strong>${fresh.length}</strong> ${fresh.length === 1 ? "card" : "cards"}` + ` · <strong class="adv-basket-cost">${cost}</strong> · <span class="adv-basket-vp">+${vp} VP</span></p>` + `<p class="adv-basket-names">${names}</p>` : "<p>No cards bought this round</p>") + `</div>` + (done ? `<p class="adv-basket-done">${done}</p>` : "") + (buttons ? `<div class="adv-basket-buttons">${buttons}</div>` : "") + `</div>`;
   }
   var dual = (c) => c.groups[1] ? ` adv-dual adv-2-${c.groups[1]}` : "";
@@ -653,6 +654,14 @@
         await onChooserClick(chooser, target, b);
         return;
       }
+      const free = target.closest("[data-free-card]");
+      if (free) {
+        free.disabled = true;
+        const res = await mettPost(`/api/players/${b.playerId()}/advances/free`, { card: free.dataset.freeCard || null });
+        if (!res.ok)
+          free.disabled = false;
+        return;
+      }
       const change = target.closest("[data-choice-change]");
       if (change) {
         const id = change.dataset.choiceChange;
@@ -667,8 +676,12 @@
         await mettPost(`/api/players/${b.playerId()}/advances/${id}/choice`, { choice: {} });
         return;
       }
-      if (target.closest(".adv-basket-confirm")) {
-        if (!confirm("Confirm this round’s cards? After this only the GM can change them."))
+      const confirmBtn = target.closest(".adv-basket-confirm");
+      if (confirmBtn) {
+        const left = "freeLeft" in confirmBtn.dataset ? `You have not taken your free card from Primal Philosophy.
+
+` : "";
+        if (!confirm(left + "Confirm this round’s cards? After this only the GM can change them."))
           return;
         await mettPost(`/api/players/${b.playerId()}/advances/confirm`, { confirm: true });
         return;

@@ -10,11 +10,12 @@ import type { Database } from 'bun:sqlite';
 import { CIVS, SCENARIOS, civLabel, getCivAstProfile, scenariosFor, type ScenarioId } from '../src/civs.js';
 import {
   ADVANCES, ADVANCE_BY_ID, ADVANCE_GROUPS, advanceFlags, advancesFor, cheapCardCount, colourCredits, confirmPurchaseError,
-  creditChoiceError, creditChoiceOpen, pickColour, playerAdvanceChangeError, priceList, type HeldAdvance,
+  creditChoiceError, creditChoiceOpen, freeCardOffer, pickColour, purchaseCost, playerAdvanceChangeError, priceList, type HeldAdvance,
 } from '../src/shared/advances.js';
 import { FAR_EAST_ADVANCES } from '../src/shared/far-east-advances.js';
 import { FAR_EAST_TEXT } from '../src/shared/far-east-text.js';
 import { ADVANCE_TEXT } from '../src/shared/advance-text.js';
+import { SILK_ROAD_NOTES } from '../src/shared/silk-road-text.js';
 import { FAR_EAST_CALAMITIES, FAR_EAST_CARD_CALAMITIES, FAR_EAST_ROLES } from '../src/shared/far-east-calamities.js';
 import { renderCalamityReference } from '../src/shared/calamity-panel.js';
 import { renderAdvancePicker, renderCardList } from '../src/shared/advance-picker.js';
@@ -272,6 +273,68 @@ describe('Late Iron Age bonus with three blocks', () => {
   });
 });
 
+describe('Primal Philosophy’s free card', () => {
+  const players = (['fareast', 'fareast', 'west'] as const).map((region, i) => ({ id: i + 1, region, civ_name: ['Tang', 'Ming', 'Minoa'][i]! }));
+  const primal: HeldAdvance = { id: 'primal-philosophy', round: 1 };
+  const cards = (...ids: string[]): HeldAdvance[] => ids.map(id => ({ id, round: 1 }));
+
+  it('is for whoever alone has the fewest Advances in their block, before this round’s purchases', () => {
+    const offer = (mine: HeldAdvance[], ming: HeldAdvance[], round = 2) => freeCardOffer(1, players, { 1: mine, 2: ming }, round);
+    expect(offer([primal], cards('alchemy', 'feudalism'))).toEqual({ open: true, mine: 1, rivals: [] });
+    expect(offer([primal], cards('alchemy'))).toEqual({ open: false, mine: 1, rivals: [{ name: 'Ming', count: 1 }] });
+    expect(offer([primal], [...cards('alchemy'), { id: 'feudalism', round: 2 }])?.open).toBe(false);
+    expect(offer([primal, { id: 'feudalism', round: 2 }], cards('alchemy', 'feudalism'))?.open).toBe(true);
+    expect(offer([primal], [], 1)).toBeNull();
+    expect(offer(cards('alchemy'), [])).toBeNull();
+  });
+
+  it('costs nothing, and its colour credits lower the other prices at once; its credit to one card waits', () => {
+    // Literature: 10 Arts, 5 Civics, 5 of choice, and 10 to Court Culture.
+    const free: HeldAdvance = { id: 'literature', round: 2, free: true, choice: { arts: 5 } };
+    expect(purchaseCost([free], 2).total).toBe(0);
+    expect(colourCredits([free], 2)).toMatchObject({ arts: 15, civics: 5 });
+    expect(colourCredits([{ ...free, free: false }], 2).arts).toBe(0);
+    const card = ADVANCE_BY_ID.get('court-culture')!;
+    const credit = Math.max(...card.groups.map(g => colourCredits([free], 2)[g]));
+    expect(purchaseCost([free, { id: card.id, round: 2 }], 2).total).toBe(card.cost - credit);
+    expect(purchaseCost([free, { id: card.id, round: 3 }], 3).total).toBe(card.cost - credit - 10);
+  });
+
+  it('tells the player what to do, what they took, or why there is none', () => {
+    const html = (held: HeldAdvance[], o: object = {}) => renderCardList(held, 2,
+      { region: 'fareast', freeCard: { open: true, mine: 1, rivals: [] }, ...o });
+    expect(html([primal])).toContain('Take one of these for free');
+    expect(html([primal]).match(/data-free-card/g)).toHaveLength(14);
+    expect(html([primal], { canBuy: false })).toContain('after calamities');
+    const taken = html([primal, { id: 'literature', round: 2, free: true }]);
+    expect(taken).toContain('is your free card');
+    expect(taken.match(/data-choice-for="literature"/g)).toHaveLength(1);
+    expect(taken).not.toContain('data-free-left');
+    expect(html([primal, { id: 'feudalism', round: 2 }])).toContain('data-free-left');
+    const none = html([primal], { freeCard: { open: false, mine: 1, rivals: [{ name: 'Ming', count: 1 }] } });
+    expect(none).toContain('You have 1; Ming has 1.');
+    expect(none).not.toContain('data-free-card');
+    expect(html([primal], { mixed: true })).toContain('in the Far East block');
+    expect(html([primal], { confirmed: 2 })).not.toContain('adv-free');
+  });
+});
+
+describe('cards with the blocks combined', () => {
+  it('every note belongs to a card, and shows only when the card sets mix', () => {
+    for (const id of Object.keys(SILK_ROAD_NOTES)) expect([id, ADVANCE_BY_ID.has(id)]).toEqual([id, true]);
+    const note = 'With the blocks combined:';
+    expect(renderCardList([], 1, { mixed: true }).split(note)).toHaveLength(7);
+    expect(renderCardList([], 1, { mixed: true, region: 'fareast' }).split(note)).toHaveLength(4);
+    expect(renderCardList([], 1, { region: 'fareast' })).not.toContain(note);
+  });
+
+  it('Spiritual Guidance’s note also stands at Regression', () => {
+    const html = (regions: Region[]) => renderCalamityReference(['spiritual-guidance'], 12, undefined, 'fareast', regions);
+    expect(html(['east', 'fareast'])).toContain('only the players of your own block count');
+    expect(html(['fareast'])).not.toContain('only the players of your own block count');
+  });
+});
+
 describe('advances API', () => {
   let db: Database;
   let me: number;
@@ -290,6 +353,35 @@ describe('advances API', () => {
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: string }).error).toContain('Far East');
     expect((await post(`/players/${me}/advances`, { ids: ['mechanical-clock'] })).status).toBe(200);
+  });
+
+  it('the free card: only when it is theirs to take, one per round, and swappable until confirmed', async () => {
+    const free = (card: unknown) => post(`/players/${me}/advances/free`, { card });
+    const held = () => db.query<{ id: string; free: number }, []>('SELECT advance_id AS id, free FROM player_advances ORDER BY id').all();
+    expect((await free('literature')).status).toBe(409);
+    const rival = addPlayer(db, db.query<{ id: number }, []>("SELECT id FROM civs WHERE slug='ming'").get()!.id, 'B', 'fareast');
+    db.query("INSERT INTO player_advances (player_id, advance_id, round) VALUES (?, 'primal-philosophy', 2), (?, 'alchemy', 2)").run(me, rival);
+    expect((await free('literature')).status).toBe(409);
+    db.query("INSERT INTO player_advances (player_id, advance_id, round) VALUES (?, 'feudalism', 2)").run(rival);
+    expect((await free('alchemy-x')).status).toBe(409);
+    expect((await free('gunpowder')).status).toBe(409);
+    expect((await free(7)).status).toBe(400);
+    expect((await free('literature')).status).toBe(200);
+    expect((await free('shamanism')).status).toBe(200);
+    expect(held().filter(h => h.free)).toEqual([{ id: 'shamanism', free: 1 }]);
+    // Buying more keeps the mark.
+    expect((await post(`/players/${me}/advances`, { add: ['literature'] })).status).toBe(200);
+    expect(held().filter(h => h.free)).toEqual([{ id: 'shamanism', free: 1 }]);
+    expect((await free('literature')).status).toBe(200);
+    expect(held().map(h => h.id)).not.toContain('shamanism');
+    expect(getPlayer(db, me).adv_1vp).toBe(2);
+    expect((await free(null)).status).toBe(200);
+    expect(held().some(h => h.free)).toBe(false);
+    expect((await free('shamanism')).status).toBe(200);
+    expect((await post(`/players/${me}/advances/confirm`, { confirm: true })).status).toBe(200);
+    expect((await free(null)).status).toBe(409);
+    db.exec('UPDATE game SET cities_phase=0, current_round=4 WHERE id=1');
+    expect((await free('literature')).status).toBe(409);
   });
 
   it('Mechanical Clock: one pick per round, corrected only by the GM', async () => {

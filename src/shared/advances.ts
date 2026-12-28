@@ -171,6 +171,9 @@ export interface HeldAdvance {
   id: string;
   round: number;
   choice?: CreditChoice;
+  /** Taken with Primal Philosophy in `round`: it cost nothing and its colour
+   *  credits count from that same round. */
+  free?: boolean;
 }
 
 const added = (choice: CreditChoice = {}): number => Object.values(choice).reduce((sum, n) => sum + Math.max(0, n), 0);
@@ -353,14 +356,14 @@ export function startingCredits(playerCount: number): number {
 
 /** The colour credits a player has: `start` in every colour (startingCredits),
  *  plus what their cards give, chosen colours included: from cards bought
- *  before `round` (what prices use), or from all held cards when `round` is
- *  omitted. */
+ *  before `round` and a card taken for free in it (what prices use), or from
+ *  all held cards when `round` is omitted. */
 export function colourCredits(held: readonly HeldAdvance[], round = Infinity, start = 0,
   catalogue: ReadonlyMap<string, AdvanceCard> = ADVANCE_BY_ID): Record<AdvanceGroup, number> {
   const total = { science: start, arts: start, crafts: start, civics: start, religion: start };
   for (const h of held) {
     const card = catalogue.get(h.id);
-    if (!card || h.round >= round) continue;
+    if (!card || !(h.round < round || (h.free && h.round === round))) continue;
     for (const g of ADVANCE_GROUPS) total[g] += (card.credits[g] ?? 0) + (h.choice?.[g] ?? 0);
   }
   // A swapped credit can lose its source when the GM corrects a card.
@@ -368,9 +371,9 @@ export function colourCredits(held: readonly HeldAdvance[], round = Infinity, st
   return total;
 }
 
-/** What `cardId` costs a player in `round`, given the cards they hold. Only
- *  cards bought before `round` give credits, chosen colours included, on top of
- *  the `start` credits in every colour. Never below 0. */
+/** What `cardId` costs a player in `round`, given the cards they hold: the
+ *  best colour's credits (colourCredits), and the credits cards bought before
+ *  `round` give to this one card. Never below 0. */
 export function advanceCost(cardId: string, held: readonly HeldAdvance[], round: number, start = 0,
   catalogue: ReadonlyMap<string, AdvanceCard> = ADVANCE_BY_ID): number {
   const card = catalogue.get(cardId);
@@ -402,7 +405,8 @@ export const ANATOMY_FREE_BELOW = 100;
 export function purchaseCost(held: readonly HeldAdvance[], round: number, start = 0,
   catalogue: ReadonlyMap<string, AdvanceCard> = ADVANCE_BY_ID): { total: number; prices: Map<string, number> } {
   const fresh = held.filter(h => h.round === round && catalogue.has(h.id)).map(h => h.id);
-  const prices = new Map(fresh.map(id => [id, advanceCost(id, held, round, start, catalogue)]));
+  const taken = new Set(held.filter(h => h.free).map(h => h.id));
+  const prices = new Map(fresh.map(id => [id, taken.has(id) ? 0 : advanceCost(id, held, round, start, catalogue)]));
   const anatomyPicks = fresh.includes(ANATOMY_ID)
     ? fresh.filter(id => id !== ANATOMY_ID && catalogue.get(id)!.groups.includes('science') && catalogue.get(id)!.cost < ANATOMY_FREE_BELOW)
     : [];
@@ -422,6 +426,54 @@ export function purchaseCost(held: readonly HeldAdvance[], round: number, start 
   if (best.free) prices.set(best.free, 0);
   if (best.library) prices.set(best.library, Math.max(0, prices.get(best.library)! - LIBRARY_DISCOUNT));
   return { total: [...prices.values()].reduce((a, b) => a + b, 0), prices };
+}
+
+// ─── Primal Philosophy ───────────────────────────────────────────────────────
+
+export const PRIMAL_PHILOSOPHY_ID = 'primal-philosophy';
+
+/** Where a holder of Primal Philosophy stands this round. */
+export interface FreeCardOffer {
+  /** They alone have the fewest Advances. */
+  open: boolean;
+  mine: number;
+  /** The players of their block with as few Advances or fewer, fewest first. */
+  rivals: { name: string; count: number }[];
+}
+
+/** Primal Philosophy: "If you are the single player with the fewest
+ *  Civilization Advances, you may acquire 1 Advance worth 1 VP for free",
+ *  compared within the player's own block (The Silk Road rulebook, p. 45).
+ *  Special abilities come before buying, so only cards from earlier rounds
+ *  count, Primal Philosophy itself included. Null for a player without it. */
+export function freeCardOffer(playerId: number, players: readonly { id: number; region: Region; civ_name: string }[],
+  advances: Readonly<Record<number, readonly HeldAdvance[]>>, round: number): FreeCardOffer | null {
+  const before = (id: number) => (advances[id] ?? []).filter(h => h.round < round);
+  const me = players.find(p => p.id === playerId);
+  if (!me || !before(playerId).some(h => h.id === PRIMAL_PHILOSOPHY_ID)) return null;
+  const mine = before(playerId).length;
+  const rivals = players.filter(p => p.id !== playerId && p.region === me.region)
+    .map(p => ({ name: p.civ_name, count: before(p.id).length }))
+    .filter(r => r.count <= mine)
+    .sort((a, b) => a.count - b.count || a.name.localeCompare(b.name));
+  return { open: rivals.length === 0, mine, rivals };
+}
+
+/** The cards Primal Philosophy can give: 1 VP, not held from an earlier round. */
+export const freeCardChoices = (held: readonly HeldAdvance[], round: number, region: Region | undefined): AdvanceCard[] =>
+  advancesFor(region).filter(c => c.vp === 1 && !held.some(h => h.id === c.id && h.round < round));
+
+/** Why a player may not take `cardId` for free (null = give the free card
+ *  back) in `round`, or null when they may. */
+export function freeCardError(cardId: string | null, held: readonly HeldAdvance[], offer: FreeCardOffer | null,
+  region: Region, round: number, buyingOpen: boolean, confirmed = 0): string | null {
+  if (!buyingOpen) return 'The free card is taken after calamities are resolved';
+  if (confirmed >= round) return 'Your cards for this round are confirmed, ask the GM to correct them';
+  if (cardId === null) return null;
+  if (!offer) return 'You need Primal Philosophy from an earlier round to take a free card';
+  if (!offer.open) return 'Only the single player with the fewest Advances gets a free card';
+  if (!freeCardChoices(held, round, region).some(c => c.id === cardId)) return 'The free card must be a 1 VP card you don’t have';
+  return null;
 }
 
 /** What every card in `cards` (the player's block's) costs in `round`: a card bought this round, its

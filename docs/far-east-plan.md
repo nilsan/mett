@@ -28,11 +28,9 @@ Stored as is: an empire number with a dot is x.5 in `civs.number` ("5." = 5.5), 
 
 Left out so far:
 
-1. Primal Philosophy's free card is not taken off the price.
-2. The cards that read differently with 12 or more players (SR p. 44–45) have been entered in one version only.
-3. Reminders for the Pirate Incursion and the Zodiac events.
-4. The alternative setups in SR p. 31–39.
-5. At a mixed table, a calamity with the same name in both sets is shown with the player's own block's text.
+1. Reminders for the Pirate Incursion and the Zodiac events.
+2. The alternative setups in SR p. 31–39.
+3. At a mixed table, a calamity with the same name in both sets is shown with the player's own block's text.
 
 ## Empires
 

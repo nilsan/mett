@@ -10,7 +10,7 @@ import { SCENARIOS } from '../civs.js';
 import { isAdminAuthed } from './pages.js';
 import { isRegion, type Region } from '../types.js';
 import { BLOCK_LABEL } from '../shared/blocks.js';
-import { ADVANCE_BY_ID, advancesFor, confirmPurchaseError, creditChoiceError, playerAdvanceChangeError, startingCredits, type CreditChoice } from '../shared/advances.js';
+import { ADVANCE_BY_ID, advancesFor, confirmPurchaseError, creditChoiceError, freeCardError, freeCardOffer, playerAdvanceChangeError, startingCredits, type CreditChoice } from '../shared/advances.js';
 import { AST_LEVELS, LIA_THRESHOLD, MAX_POPULATION, MAX_CITIES } from '../models/ast.js';
 import { useSeed, scenarioFor, simulateGame, fakeCensus, fakeCities, fakeAdvances } from '../services/simulate.js';
 import { takeBackup, listBackups, restoreBackup, backupBeforeAdvanceTo, type BackupReason } from '../services/backup.js';
@@ -85,7 +85,7 @@ function expertFlag(v: unknown): 0 | 1 {
 }
 
 // Player-facing POST endpoints — no auth required (players submit from their own civ page)
-const PLAYER_PUBLIC = new Set(['/census', '/city-count', '/advances', '/choice', '/confirm', '/move']);
+const PLAYER_PUBLIC = new Set(['/census', '/city-count', '/advances', '/choice', '/confirm', '/free', '/move']);
 
 // Protect all mutating API endpoints — read-only GETs and player actions are public
 api.use('*', async (c, next) => {
@@ -330,8 +330,26 @@ api.post('/players/:id/advances', async (c) => {
   // it dates to the round that has closed, locked, not to this round's purchase.
   const boughtIn = game.cities_phase === 1 ? game.current_round : Math.max(1, game.current_round - 1);
   db.setPlayerAdvances(playerId, ids, boughtIn);
-  // On the final scores a correction can change everyone's placing.
-  broadcastState(game.active ? playerId : undefined);
+  // A GM's correction can change everyone's placing on the final scores, or
+  // who has the fewest cards (Primal Philosophy).
+  broadcastState(game.active && !isAdminAuthed(c.req.raw) ? playerId : undefined);
+  return c.json({ ok: true });
+});
+
+// Primal Philosophy: the 1 VP card its holder takes for free this round
+// ({ card: id }), replacing one taken earlier in the round, or { card: null }.
+api.post('/players/:id/advances/free', async (c) => {
+  const playerId = playerParam(c);
+  const { card } = await readJson(c);
+  if (card !== null && typeof card !== 'string') return c.json({ error: 'card must be an advance id or null' }, 400);
+  const game = requireActiveGame();
+  const players = db.getPlayers();
+  const advances = db.getAllPlayerAdvances();
+  const err = freeCardError(card, advances[playerId] ?? [], freeCardOffer(playerId, players, advances, game.current_round),
+    players.find(p => p.id === playerId)!.region, game.current_round, game.cities_phase === 1, db.getCardsConfirmed(playerId));
+  if (err) return c.json({ error: err }, 409);
+  db.setFreeAdvance(playerId, card, game.current_round);
+  broadcastState(playerId);
   return c.json({ ok: true });
 });
 

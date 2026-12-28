@@ -1475,6 +1475,15 @@ main.container-fluid:has(.status-grid) { padding-block: 0.25rem; }
   border: 0.0625rem dashed var(--mett-accent);
   border-radius: var(--radius-row);
 }
+/* Primal Philosophy's free card, above the list. */
+.adv-free {
+  display: grid;
+  gap: 0.3rem;
+  margin-bottom: 0.8rem;
+  padding: 0.5rem 0.6rem;
+  border: 0.0625rem solid var(--mett-accent);
+  border-radius: var(--radius-row);
+}
 .adv-choice-intro { margin: 0 0 0.2rem; font-size: 0.85rem; }
 /* Far East cards: one button per colour instead of the steppers. */
 .adv-choice-colours { display: flex; flex-wrap: wrap; gap: 0.3rem; }

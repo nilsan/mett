@@ -130,7 +130,7 @@ export interface FullState {
   roundSummaries: RoundSummary[];
   /** Advance cards each player holds, keyed by player id (absent = none) —
    *  HeldAdvance in src/shared/advances.ts. */
-  advances: Record<number, { id: string; round: number; choice?: Partial<Record<string, number>> }[]>;
+  advances: Record<number, { id: string; round: number; choice?: Partial<Record<string, number>>; free?: boolean }[]>;
 }
 
 export interface CivRefRow {

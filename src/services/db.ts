@@ -94,6 +94,12 @@ const MIGRATIONS: ReadonlyArray<(db: Database) => void> = [
       if (!String(e?.message).includes('duplicate column name')) throw e;
     }
   },
+  // 5: a card taken for free with Primal Philosophy.
+  (db) => {
+    try { db.exec('ALTER TABLE player_advances ADD COLUMN free INTEGER NOT NULL DEFAULT 0'); } catch (e: any) {
+      if (!String(e?.message).includes('duplicate column name')) throw e;
+    }
+  },
 ];
 
 /** Bring any database — fresh, legacy, or in-memory test DB — to the current

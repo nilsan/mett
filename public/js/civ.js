@@ -520,7 +520,7 @@
     const total = { science: start, arts: start, crafts: start, civics: start, religion: start };
     for (const h of held) {
       const card = catalogue.get(h.id);
-      if (!card || h.round >= round)
+      if (!card || !(h.round < round || h.free && h.round === round))
         continue;
       for (const g of ADVANCE_GROUPS)
         total[g] += (card.credits[g] ?? 0) + (h.choice?.[g] ?? 0);
@@ -549,7 +549,8 @@
   var ANATOMY_FREE_BELOW = 100;
   function purchaseCost(held, round, start = 0, catalogue = ADVANCE_BY_ID) {
     const fresh = held.filter((h) => h.round === round && catalogue.has(h.id)).map((h) => h.id);
-    const prices = new Map(fresh.map((id) => [id, advanceCost(id, held, round, start, catalogue)]));
+    const taken = new Set(held.filter((h) => h.free).map((h) => h.id));
+    const prices = new Map(fresh.map((id) => [id, taken.has(id) ? 0 : advanceCost(id, held, round, start, catalogue)]));
     const anatomyPicks = fresh.includes(ANATOMY_ID) ? fresh.filter((id) => id !== ANATOMY_ID && catalogue.get(id).groups.includes("science") && catalogue.get(id).cost < ANATOMY_FREE_BELOW) : [];
     let best = { saving: 0, free: undefined, library: undefined };
     for (const free of [undefined, ...anatomyPicks]) {
@@ -574,6 +575,17 @@
       prices.set(best.library, Math.max(0, prices.get(best.library) - LIBRARY_DISCOUNT));
     return { total: [...prices.values()].reduce((a, b) => a + b, 0), prices };
   }
+  var PRIMAL_PHILOSOPHY_ID = "primal-philosophy";
+  function freeCardOffer(playerId, players, advances, round) {
+    const before = (id) => (advances[id] ?? []).filter((h) => h.round < round);
+    const me = players.find((p) => p.id === playerId);
+    if (!me || !before(playerId).some((h) => h.id === PRIMAL_PHILOSOPHY_ID))
+      return null;
+    const mine = before(playerId).length;
+    const rivals = players.filter((p) => p.id !== playerId && p.region === me.region).map((p) => ({ name: p.civ_name, count: before(p.id).length })).filter((r) => r.count <= mine).sort((a, b) => a.count - b.count || a.name.localeCompare(b.name));
+    return { open: rivals.length === 0, mine, rivals };
+  }
+  var freeCardChoices = (held, round, region) => advancesFor(region).filter((c) => c.vp === 1 && !held.some((h) => h.id === c.id && h.round < round));
   function priceList(held, round, start = 0, cards = ADVANCES) {
     const now = purchaseCost(held, round, start);
     const out = new Map;
@@ -859,6 +871,27 @@
       "2 Water cards don’t count towards your trade card hand limit."
     ]
   };
+
+  // src/shared/silk-road-text.ts
+  var MOVES_LAST = "Players holding Military and players holding Military Strategy all move last, in census order among themselves.";
+  var SILK_ROAD_NOTES = {
+    "cultural-ascendancy": "Players holding Gunpowder may cause conflict in your areas too.",
+    diplomacy: "Players holding Gunpowder may move into your city areas too. Military Strategy, unlike Military, does not allow it.",
+    engineering: "Attackers holding Gunpowder don’t need the 8 tokens either.",
+    military: MOVES_LAST,
+    monotheism: "You can’t annex units of players holding Esoteric Doctrine either.",
+    politics: "You can’t annex units of players holding Esoteric Doctrine either. Political Influence and Politics don’t protect against each other.",
+    "military-strategy": MOVES_LAST,
+    "primal-philosophy": "You are only compared with the players of your own block.",
+    "spiritual-guidance": "Against Regression, only the players of your own block count."
+  };
+
+  // src/shared/blocks.ts
+  var BLOCK_LABEL = { west: "West", east: "East", fareast: "Far East" };
+  function mixesCardSets(regions) {
+    const far = new Set(Array.from(regions, (r) => r === "fareast"));
+    return far.size === 2;
+  }
 
   // src/shared/far-east-calamities.ts
   var FAR_EAST_CALAMITIES = [
@@ -1374,7 +1407,30 @@
       return renderChooser(c, drafts.get(c.id) ?? h.choice ?? {});
     return `<button type="button" class="adv-choice-change" data-choice-change="${c.id}">Change colours</button>`;
   }
-  function renderCardList(held, round, { canBuy: buyingOpen = true, drafts = new Map, sort = "group", dir = DEFAULT_DIR[sort], open = new Set, confirmed = 0, over = false, startCredits = 0, region } = {}) {
+  function freeCardPanel(held, round, offer, o) {
+    const box = (inner) => `<div class="adv-free" role="group" aria-label="Primal Philosophy">${inner}</div>`;
+    const say = (text) => `<p class="adv-choice-intro"><strong>Primal Philosophy</strong>: ${text}</p>`;
+    const taken = held.find((h) => h.free && h.round === round);
+    if (taken) {
+      const c = ADVANCE_BY_ID.get(taken.id);
+      return box(say(`<strong class="adv-basket-card adv-${c.groups[0]}">${escapeHtml(c.name)}</strong> is your free card this round. Its colour credits already count in the prices below.`) + o.chooser(c, taken) + (o.canBuy && !o.done ? '<button type="button" class="adv-choice-change" data-free-card="">Pick another card, or none</button>' : ""));
+    }
+    const choices = freeCardChoices(held, round, o.region);
+    if (o.done || !choices.length)
+      return "";
+    const where = o.mixed && o.region ? ` in the ${BLOCK_LABEL[o.region]} block` : "";
+    if (!offer.open) {
+      const shown = offer.rivals.slice(0, 3).map((r) => `${escapeHtml(r.name)} has ${r.count}`);
+      const more = offer.rivals.length - shown.length;
+      return box(say(`no free card this round. You get one when you alone have the fewest Advances${where}. You have ${offer.mine}; ${[...shown, ...more ? [`${more} more ${more === 1 ? "player has" : "players have"} ${offer.mine} or fewer`] : []].join(", ")}.`));
+    }
+    const why = `you alone have the fewest Advances${where} (${offer.mine})`;
+    if (!o.canBuy)
+      return box(say(`${why}, so you can take one 1 VP card for free after calamities.`));
+    const tiles = choices.map((c) => `<button type="button" class="adv-pick adv-${c.groups[0]}${dual(c)}" data-free-card="${c.id}">` + `<span class="adv-pick-name">${escapeHtml(c.name)}</span>` + `<span class="adv-pick-meta"><s>${c.cost}</s> free · ${ADVANCE_GROUPS.filter((g) => c.credits[g]).map((g) => `${c.credits[g]} ${GROUP_LABEL[g]}`).join(", ")}` + `${c.choiceCredits ? `, ${c.choiceCredits} of your choice` : ""}</span></button>`).join("");
+    return box(say(`${why}. <strong>Take one of these for free.</strong> The credits it gives count at once, so pick it before you buy other cards.`) + `<div class="adv-pick-grid">${tiles}</div>`);
+  }
+  function renderCardList(held, round, { canBuy: buyingOpen = true, drafts = new Map, sort = "group", dir = DEFAULT_DIR[sort], open = new Set, confirmed = 0, over = false, startCredits = 0, region, freeCard = null, mixed = false } = {}) {
     const all = advancesFor(region);
     const canBuy = buyingOpen && !over;
     const done = confirmed >= round;
@@ -1384,12 +1440,20 @@
       const rows = cards.map((c) => {
         const h = heldById.get(c.id);
         const fresh = !!h && !advanceLocked(h, round, confirmed);
-        const action = h && !(fresh && canBuy) ? `<span class="adv-ref-held">✓ ${h.round === round ? "Bought" : "Owned"}</span>` : canBuy && !done ? `<button type="button" class="adv-buy" data-advance="${c.id}" aria-pressed="${fresh}"${fresh ? ' title="Tap to undo"' : ""}>${fresh ? "✓ Buying" : "Buy"}</button>` : "";
-        return `<details class="adv-ref-item adv-${c.groups[0]}${dual(c)}${h ? " adv-held" : ""}" data-advance-ref="${c.id}"${open.has(c.id) ? " open" : ""}>` + `<summary><span class="adv-ref-name">${escapeHtml(c.name)}</span>` + `<span class="adv-ref-end"><span class="adv-ref-meta">${priceHtml(c, prices.get(c.id))} · ${c.vp} VP</span>${action}</span>` + `</summary>${cardBody(c, h)}</details>` + (over ? "" : chooserFor(c, h, round, drafts, false, held, startCredits, confirmed));
+        const action = h && !(fresh && canBuy) ? `<span class="adv-ref-held">✓ ${h.round === round ? "Bought" : "Owned"}</span>` : canBuy && !done ? `<button type="button" class="adv-buy" data-advance="${c.id}" aria-pressed="${fresh}"${fresh ? ' title="Tap to undo"' : ""}>${fresh ? h.free ? "✓ Free" : "✓ Buying" : "Buy"}</button>` : "";
+        return `<details class="adv-ref-item adv-${c.groups[0]}${dual(c)}${h ? " adv-held" : ""}" data-advance-ref="${c.id}"${open.has(c.id) ? " open" : ""}>` + `<summary><span class="adv-ref-name">${escapeHtml(c.name)}</span>` + `<span class="adv-ref-end"><span class="adv-ref-meta">${priceHtml(c, prices.get(c.id))} · ${c.vp} VP</span>${action}</span>` + `</summary>${cardBody(c, h, mixed)}</details>` + (over || freeCard && h?.free && h.round === round ? "" : chooserFor(c, h, round, drafts, false, held, startCredits, confirmed));
       }).join("");
       return section(group, `<div class="adv-ref-list">${rows}</div>`);
     }).join("");
-    return pickSummary(held, over ? "The game is over. Check that your cards are right; the GM can correct them. Tap a card to read it." : done ? "Your cards for this round are confirmed; ask the GM if one needs correcting. Tap a card to read it." : canBuy ? `Tap Buy on the cards you buy this round, then Confirm. Prices include ${startCredits ? `your starting credits (${startCredits} in every colour) and ` : ""}credits from cards bought in earlier rounds. Tap a card to read it.` : "Cards are bought after calamities are resolved. Tap a card to read it.") + list + (over ? "" : basket(held, round, startCredits, done ? { done: "✓ Confirmed" } : canBuy ? { buttons: `<button type="button" class="adv-basket-confirm">Confirm</button>${CLEAR}` } : {}));
+    const free = freeCard && !over ? freeCardPanel(held, round, freeCard, {
+      canBuy,
+      done,
+      region,
+      mixed,
+      chooser: (c, h) => chooserFor(c, h, round, drafts, false, held, startCredits, confirmed)
+    }) : "";
+    const freeLeft = canBuy && !done && !!freeCard?.open && !held.some((h) => h.free && h.round === round) && !!freeCardChoices(held, round, region).length;
+    return pickSummary(held, over ? "The game is over. Check that your cards are right; the GM can correct them. Tap a card to read it." : done ? "Your cards for this round are confirmed; ask the GM if one needs correcting. Tap a card to read it." : canBuy ? `Tap Buy on the cards you buy this round, then Confirm. Prices include ${startCredits ? `your starting credits (${startCredits} in every colour) and ` : ""}credits from cards bought in earlier rounds. Tap a card to read it.` : "Cards are bought after calamities are resolved. Tap a card to read it.") + free + list + (over ? "" : basket(held, round, startCredits, done ? { done: "✓ Confirmed" } : canBuy ? { buttons: `<button type="button" class="adv-basket-confirm"${freeLeft ? " data-free-left" : ""}>Confirm</button>${CLEAR}` } : {}));
   }
   var CLEAR = `<button type="button" class="adv-basket-clear">Clear</button>`;
   function basket(held, round, startCredits, { buttons = "", done }) {
@@ -1398,7 +1462,7 @@
       return "";
     const cost = purchaseCost(held, round, startCredits).total;
     const vp = fresh.reduce((sum, h) => sum + ADVANCE_BY_ID.get(h.id).vp, 0);
-    const names = fresh.map((h) => ADVANCE_BY_ID.get(h.id)).map((c) => `<span class="adv-basket-card adv-${c.groups[0]}">${escapeHtml(c.name)}</span>`).join(" · ");
+    const names = fresh.map((h) => ADVANCE_BY_ID.get(h.id)).map((c) => `<span class="adv-basket-card adv-${c.groups[0]}">${escapeHtml(c.name)}</span>${held.some((h) => h.free && h.id === c.id) ? " (free)" : ""}`).join(" · ");
     return `<div class="adv-basket" role="status"><div class="adv-basket-text">` + (fresh.length ? `<p>${done ? "Bought" : "Buying"} this round: <strong>${fresh.length}</strong> ${fresh.length === 1 ? "card" : "cards"}` + ` · <strong class="adv-basket-cost">${cost}</strong> · <span class="adv-basket-vp">+${vp} VP</span></p>` + `<p class="adv-basket-names">${names}</p>` : "<p>No cards bought this round</p>") + `</div>` + (done ? `<p class="adv-basket-done">${done}</p>` : "") + (buttons ? `<div class="adv-basket-buttons">${buttons}</div>` : "") + `</div>`;
   }
   function nextAgeCardRequirement({ level, civNumber, expert, playerCount, region }) {
@@ -1442,17 +1506,18 @@
   })();
   var credit = (g, text) => `<span class="adv-ref-credit adv-${g}">${escapeHtml(text)}</span>`;
   var line = (label, items) => items.length ? `<p class="adv-ref-credits">${label}: ${items.join(" · ")}</p>` : "";
-  function cardBody(c, held) {
+  function cardBody(c, held, mixed = false) {
     const text = ADVANCE_TEXT[c.id] ?? FAR_EAST_TEXT[c.id] ?? [];
     const attrs = text.map((t, i) => `<p>${i === 0 && hasSpecialAbility(c.id) ? "<strong>Special ability:</strong> " : ""}${escapeHtml(t)}</p>`).join("");
     const cals = cardCalamities(c.id).map((e) => `<p class="adv-ref-cal cal-${e.effect}">` + `<span class="cal-mark" aria-label="${e.effect === "help" ? "helps" : "hurts"}">${e.effect === "help" ? "＋" : "−"}</span>` + `<span><strong>${escapeHtml(e.calamity)}:</strong> ${escapeHtml(e.text)}</span></p>`).join("");
     const choice = held?.choice;
     const chosen = choice ? ADVANCE_GROUPS.filter((g) => choice[g]).map((g) => credit(g, `${choice[g] < 0 ? "−" : ""}${Math.abs(choice[g])} ${GROUP_LABEL[g]}`)) : [];
     const unchosen = c.choiceKind === "give-up" ? `${c.choiceCredits} in four colours for ${c.choiceCredits} of the fifth, chosen once` : c.choiceKind === "each-round" ? `${c.choiceCredits} in one colour, every round` : c.choiceKind === "swap-each-round" ? `swap ${c.choiceCredits} from one colour to another, every round` : `${c.choiceCredits}, chosen once`;
-    return attrs + cals + line("Credits", ADVANCE_GROUPS.filter((g) => c.credits[g]).map((g) => credit(g, `${c.credits[g]} ${GROUP_LABEL[g]}`))) + (c.choiceCredits ? line("Credits of your choice", chosen.length ? chosen : [unchosen]) : "") + line("Card credit", Object.entries(c.special).flatMap(([id, n]) => {
+    const note = mixed && SILK_ROAD_NOTES[c.id];
+    return attrs + cals + (note ? `<p><strong>With the blocks combined:</strong> ${escapeHtml(note)}</p>` : "") + line("Credits", ADVANCE_GROUPS.filter((g) => c.credits[g]).map((g) => credit(g, `${c.credits[g]} ${GROUP_LABEL[g]}`))) + (c.choiceCredits ? line("Credits of your choice", chosen.length ? chosen : [unchosen]) : "") + line("Card credit", Object.entries(c.special).flatMap(([id, n]) => {
       const to = ADVANCE_BY_ID.get(id);
       return to ? [credit(to.groups[0], `${n} to ${to.name}`)] : [];
-    })) + line("Cheaper with", (CREDITS_FROM.get(c.id) ?? []).map(({ from, n }) => credit(from.groups[0], `${from.name} −${n}`))) + (held ? `<p class="adv-ref-bought">Bought in round ${held.round}</p>` : "");
+    })) + line("Cheaper with", (CREDITS_FROM.get(c.id) ?? []).map(({ from, n }) => credit(from.groups[0], `${from.name} −${n}`))) + (held ? `<p class="adv-ref-bought">${held.free ? "Free with Primal Philosophy" : "Bought"} in round ${held.round}</p>` : "");
   }
 
   // src/client/picker.ts
@@ -1462,6 +1527,14 @@
       const chooser = target.closest(".adv-choice");
       if (chooser) {
         await onChooserClick(chooser, target, b);
+        return;
+      }
+      const free = target.closest("[data-free-card]");
+      if (free) {
+        free.disabled = true;
+        const res = await mettPost(`/api/players/${b.playerId()}/advances/free`, { card: free.dataset.freeCard || null });
+        if (!res.ok)
+          free.disabled = false;
         return;
       }
       const change = target.closest("[data-choice-change]");
@@ -1478,8 +1551,12 @@
         await mettPost(`/api/players/${b.playerId()}/advances/${id}/choice`, { choice: {} });
         return;
       }
-      if (target.closest(".adv-basket-confirm")) {
-        if (!confirm("Confirm this round’s cards? After this only the GM can change them."))
+      const confirmBtn = target.closest(".adv-basket-confirm");
+      if (confirmBtn) {
+        const left = "freeLeft" in confirmBtn.dataset ? `You have not taken your free card from Primal Philosophy.
+
+` : "";
+        if (!confirm(left + "Confirm this round’s cards? After this only the GM can change them."))
           return;
         await mettPost(`/api/players/${b.playerId()}/advances/confirm`, { confirm: true });
         return;
@@ -1573,13 +1650,6 @@
     return `<div class="civ-summary" id="civ-summary">` + `<span class="civ-sum-item">A.S.T. <strong>${player.ast_level === 0 ? "S" : player.ast_level}</strong></span>` + `<span class="civ-sum-item"><strong>${totalVp}</strong> VP</span>` + `</div>`;
   }
 
-  // src/shared/blocks.ts
-  var BLOCK_LABEL = { west: "West", east: "East", fareast: "Far East" };
-  function mixesCardSets(regions) {
-    const far = new Set(Array.from(regions, (r) => r === "fareast"));
-    return far.size === 2;
-  }
-
   // src/shared/calamity-panel.ts
   var KIND_LABEL = {
     minor: "Tradeable",
@@ -1621,14 +1691,15 @@
   function renderCalamityReference(heldIds, playerCount, open = new Set, region, regions = []) {
     const held = new Set(heldIds);
     const own = calamitiesFor(region);
+    const mixed = mixesCardSets(regions);
     const item = (cal) => {
-      const mods = cardsFor(cal, region).map(({ id, e }) => `<li class="cal-${e.effect}${held.has(id) ? " cal-held" : ""}">` + mark(e.effect) + `<span><span class="cal-mod-card">${cardName(id)}:</span> ${escapeHtml(e.text)}</span>` + (held.has(id) ? '<span class="cal-check" aria-label="you hold this card">✓</span>' : "") + `</li>`).join("");
+      const mods = cardsFor(cal, region).map(({ id, e }) => `<li class="cal-${e.effect}${held.has(id) ? " cal-held" : ""}">` + mark(e.effect) + `<span><span class="cal-mod-card">${cardName(id)}:</span> ${escapeHtml(e.text)}${mixed && id === "spiritual-guidance" && cal.name === "Regression" ? ` ${escapeHtml(SILK_ROAD_NOTES[id])}` : ""}</span>` + (held.has(id) ? '<span class="cal-check" aria-label="you hold this card">✓</span>' : "") + `</li>`).join("");
       return `<details class="cal-ref-item" data-calamity="${escapeHtml(cal.name)}"${open.has(cal.name) ? " open" : ""}>` + `<summary><span class="cal-stack">${cal.stack}</span><span class="cal-ref-name">${escapeHtml(cal.name)}</span>${heldMarks(cal, held, region)}` + `<span class="cal-kind cal-kind-${cal.kind}">${KIND_LABEL[cal.kind]}</span></summary>` + cal.text.map((t) => `<p class="cal-chart">${escapeHtml(t)}</p>`).join("") + (mods ? `<ul class="cal-mods">${mods}</ul>` : "") + renderRoles(cal, held) + `</details>`;
     };
     const list = (title, cals) => `<h4>${title}</h4><div class="cal-ref-list">${cals.map(item).join("")}</div>`;
     const minors = minorCalamitiesInPlay(playerCount);
     const major = list("Major calamities", own.filter((c) => c.kind !== "minor"));
-    const traded = mixesCardSets(regions) ? list(`Traded from ${region === "fareast" ? "West or East" : `the ${BLOCK_LABEL.fareast}`}`, calamitiesFor(region === "fareast" ? "west" : "fareast").filter((c) => c.kind === "tradeable" || c.kind === "minor" && minors).filter((c) => !own.some((o) => o.name === c.name))) : "";
+    const traded = mixed ? list(`Traded from ${region === "fareast" ? "West or East" : `the ${BLOCK_LABEL.fareast}`}`, calamitiesFor(region === "fareast" ? "west" : "fareast").filter((c) => c.kind === "tradeable" || c.kind === "minor" && minors).filter((c) => !own.some((o) => o.name === c.name))) : "";
     return minors ? list("Minor calamities", own.filter((c) => c.kind === "minor")) + major + traded : major + traded + `<p class="cal-none">Minor calamities are not used with ${playerCount} players, only with 9–11 or 15 and up.</p>`;
   }
 
@@ -1826,7 +1897,9 @@
         over: !game.active,
         startCredits: startingCredits(lastState?.players.length ?? 0),
         confirmed: me?.cards_confirmed ?? 0,
-        region: me?.region
+        region: me?.region,
+        freeCard: lastState && freeCardOffer(playerId, lastState.players, lastState.advances, game.current_round),
+        mixed: mixesCardSets((lastState?.players ?? []).map((p) => p.region))
       }));
       if (focused)
         document.querySelector(`#adv-picker [data-advance="${focused}"]`)?.focus();

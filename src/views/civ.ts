@@ -4,10 +4,10 @@
 
 import type { FullState, PlayerRow, CensusRow } from '../db.js';
 import { civLabel, getCivAstProfile } from '../civs.js';
-import { BLOCK_LABEL } from '../shared/blocks.js';
+import { BLOCK_LABEL, mixesCardSets } from '../shared/blocks.js';
 import { escapeHtml } from '../shared/html.js';
 import { SUPPORT_LINE } from './layout.js';
-import { cheapCardCount, startingCredits } from '../shared/advances.js';
+import { cheapCardCount, freeCardOffer, startingCredits } from '../shared/advances.js';
 import { CARD_SORTS, renderCardList, renderCardOverview, renderSortButton } from '../shared/advance-picker.js';
 import { renderCivSummary } from '../shared/civ-summary.js';
 import { renderCalamityReference } from '../shared/calamity-panel.js';
@@ -276,7 +276,8 @@ export function renderCivFragment(
     </div>
     <div class="adv-overview" id="adv-overview">${renderCardOverview(state.advances[player.id] ?? [], game.current_round, !game.active ? undefined : { level: player.ast_level, civNumber: player.civ_number, expert, playerCount: player.player_count, region: player.region }, startingCredits(player.player_count))}</div>
     <section class="civ-section adv-picker" id="adv-picker">
-      ${renderCardList(state.advances[player.id] ?? [], game.current_round, { canBuy: game.cities_phase === 1, confirmed: player.cards_confirmed, over: !game.active, startCredits: startingCredits(player.player_count), region: player.region })}
+      ${renderCardList(state.advances[player.id] ?? [], game.current_round, { canBuy: game.cities_phase === 1, confirmed: player.cards_confirmed, over: !game.active, startCredits: startingCredits(player.player_count), region: player.region,
+        freeCard: freeCardOffer(player.id, state.players, state.advances, game.current_round), mixed: mixesCardSets(state.players.map(p => p.region)) })}
     </section>
     ${SUPPORT_LINE}
   </div><!-- #tab-cards -->

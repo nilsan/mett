@@ -20,7 +20,8 @@ import { AST_LEVELS, boardLevels, astNodeTitle, advancesOfTier, getAdvanceRequir
 import { getCivAstProfile } from '../civs.js';
 import { escapeHtml } from '../shared/html.js';
 import { DEFAULT_DIR, isCardSort, isReversible, isSortDir, renderCardList, renderCardOverview, sortLabel, type CardSort, type SortDir } from '../shared/advance-picker.js';
-import { cheapCardCount, startingCredits, type CreditChoice } from '../shared/advances.js';
+import { cheapCardCount, freeCardOffer, startingCredits, type CreditChoice } from '../shared/advances.js';
+import { mixesCardSets } from '../shared/blocks.js';
 import { bindPicker } from './picker.js';
 import { renderCivSummary } from '../shared/civ-summary.js';
 import { renderCalamityReference } from '../shared/calamity-panel.js';
@@ -235,7 +236,9 @@ if (civEl) {
     rerenderKeepingOpen('adv-picker', 'advanceRef', open => renderCardList(held, game.current_round,
       { canBuy: game.cities_phase === 1, drafts: choiceDrafts, sort: cardSort, dir: cardDir, open,
         over: !game.active, startCredits: startingCredits(lastState?.players.length ?? 0),
-        confirmed: me?.cards_confirmed ?? 0, region: me?.region }));
+        confirmed: me?.cards_confirmed ?? 0, region: me?.region,
+        freeCard: lastState && freeCardOffer(playerId, lastState.players, lastState.advances, game.current_round),
+        mixed: mixesCardSets((lastState?.players ?? []).map(p => p.region)) }));
     if (focused) document.querySelector<HTMLElement>(`#adv-picker [data-advance="${focused}"]`)?.focus();
   }
 

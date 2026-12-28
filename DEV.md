@@ -137,6 +137,7 @@ POST /api/players/:id/city-count        {city_count}                      public
 POST /api/players/:id/move              Toggle "units moved"              public
 GET  /api/players/:id/advances          The cards a player holds
 POST /api/players/:id/advances          {add, remove} or {ids}: change cards, or replace them all   public, GM only after the game
+POST /api/players/:id/advances/free     {card}: the 1 VP card taken for free with Primal Philosophy (null = none)   public
 POST /api/players/:id/advances/confirm  {confirm}: lock this round's purchase (false, to reopen: GM only)   public
 POST /api/players/:id/advances/:card/choice   {choice}: Monument / Written Record colours   public
 POST /api/players/:id/ast               {level}: set the A.S.T. square

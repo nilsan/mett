@@ -73,3 +73,38 @@ test('Esoteric Doctrine swaps in two taps, the round after it was bought', async
   expect(choice[from!]).toBe(-10);
   expect(Object.values(choice).reduce((a, b) => (a as number) + (b as number), 0)).toBe(0);
 });
+
+test('Primal Philosophy: take a free card, see the prices drop, change your mind', async ({ page, request }) => {
+  const tang = await buyingPhase(request, ['primal-philosophy']);
+  const { players } = await (await request.get('/api/state')).json();
+  for (const p of players) {
+    if (p.id !== tang) await request.post(`/api/players/${p.id}/advances`, { data: { ids: ['alchemy', 'feudalism'] } });
+  }
+  await request.post('/api/debug/cities', { data: { seed: 1 } });
+  expect((await request.post('/api/game/round/next', { data: {} })).ok()).toBe(true);
+  await page.setViewportSize({ width: 412, height: 915 });
+  await page.goto('/tang#cards');
+  const box = page.locator('.adv-free');
+  await expect(box).toContainText('after calamities');
+  await request.post('/api/debug/census', { data: { seed: 1 } });
+  await request.post('/api/debug/cities', { data: { seed: 1 } });
+  await request.post('/api/game/cities/clear', { data: {} });
+  await expect(box).toContainText('Take one of these for free');
+  const price = page.locator('[data-advance-ref="spiritual-guidance"] .adv-ref-meta');
+  const before = await price.textContent();
+  await box.locator('[data-free-card="shamanism"]').click();
+  await expect(box).toContainText('Shamanism is your free card');
+  await expect(page.locator('.adv-basket-cost')).toHaveText('0');
+  await expect(price).not.toHaveText(before!);
+  await box.locator('[data-free-card=""]').click();
+  await expect(price).toHaveText(before!);
+  await expect(box.locator('[data-free-card="shamanism"]')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  // Confirming without it warns first.
+  await page.locator('[data-advance-ref="shamanism"] .adv-buy').click();
+  await expect(page.locator('.adv-basket-confirm')).toBeVisible();
+  let asked = '';
+  page.once('dialog', d => { asked = d.message(); void d.dismiss(); });
+  await page.locator('.adv-basket-confirm').click();
+  expect(asked).toContain('not taken your free card');
+});

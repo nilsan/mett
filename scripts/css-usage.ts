@@ -185,6 +185,11 @@ try {
   const { players: silk } = (await (await fetch(BASE + '/api/state')).json()) as { players: Array<{ id: number; civ_slug: string }> };
   await post(`/api/players/${silk.find(p => p.civ_slug === 'tang')!.id}/advances`, { add: ['paper-money', 'the-four-arts'], remove: [] });
   await visit('/tang#cards');
+  // Primal Philosophy's panel: shown from the round after it was bought.
+  await post('/api/debug/cities', { seed: 1 });
+  await post(`/api/players/${silk.find(p => p.civ_slug === 'ming')!.id}/advances`, { add: ['primal-philosophy'], remove: [] });
+  await post('/api/game/round/next');
+  await visit('/ming#cards');
 
   await browser.close();
   const unused = [...unmatched!].filter(s => !(s in KNOWN_DYNAMIC)).sort();

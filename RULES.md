@@ -73,7 +73,9 @@ Prices are shown after credits. Besides the credits from cards bought in earlier
 
 ### Credits to pick on Far East cards
 
-Movable Type Printing, Paper Money (10) and Literature (5) give credits in one colour, chosen when buying. The Four Arts hands in 10 of one colour for 10 in each of the four others, so it can't be bought without 10 in some colour. Mechanical Clock gives 10 in one colour every round, and Esoteric Doctrine lets the player swap 10 for another colour every round, both from the round after the purchase. Primal Philosophy's free card is not taken off the price.
+Movable Type Printing, Paper Money (10) and Literature (5) give credits in one colour, chosen when buying. The Four Arts hands in 10 of one colour for 10 in each of the four others, so it can't be bought without 10 in some colour. Mechanical Clock gives 10 in one colour every round, and Esoteric Doctrine lets the player swap 10 for another colour every round, both from the round after the purchase.
+
+When the holder of Primal Philosophy alone has the fewest Advances in their block, the Cards tab offers them one 1 VP card for free after calamities. Only cards from earlier rounds are counted. The colour credits of the free card lower the other prices that same round; its credit to one named card counts from the next round.
 
 ### Empires with a different A.S.T. row
 

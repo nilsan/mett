@@ -192,11 +192,11 @@ function setAdvCards(playerId: number, v1: number, v3: number, v6: number): void
     .run(v1, v3, v6, total, playerId);
 }
 
-type HeldAdvanceRow = { player_id: number; id: string; round: number; credit_choice: string | null };
-const HELD_ADVANCE_SELECT = 'SELECT player_id, advance_id AS id, round, credit_choice FROM player_advances';
+type HeldAdvanceRow = { player_id: number; id: string; round: number; credit_choice: string | null; free: number };
+const HELD_ADVANCE_SELECT = 'SELECT player_id, advance_id AS id, round, credit_choice, free FROM player_advances';
 
 function toHeldAdvance(r: HeldAdvanceRow): HeldAdvance {
-  return r.credit_choice ? { id: r.id, round: r.round, choice: JSON.parse(r.credit_choice) } : { id: r.id, round: r.round };
+  return { id: r.id, round: r.round, ...(r.credit_choice ? { choice: JSON.parse(r.credit_choice) } : {}), ...(r.free ? { free: true } : {}) };
 }
 
 /** The advance cards a player holds, in purchase order. */
@@ -242,7 +242,7 @@ export function setCardsConfirmed(playerId: number, round: number): void {
 
 /** Replace a player's advance cards with `ids` and derive the tier counts and
  *  the Military / Wonder / special-ability flags from them. Cards already held
- *  keep their purchase round and colour choice; new ones are bought in `round`.
+ *  keep their purchase round, colour choice and free mark; new ones are bought in `round`.
  *  Unknown ids are the caller's to reject (see the API). */
 export function setPlayerAdvances(playerId: number, ids: readonly string[], round: number): void {
   const db = getDb();
@@ -250,15 +250,27 @@ export function setPlayerAdvances(playerId: number, ids: readonly string[], roun
   db.transaction(() => {
     const had = new Map(getPlayerAdvances(playerId).map(h => [h.id, h]));
     db.query('DELETE FROM player_advances WHERE player_id=?').run(playerId);
-    const ins = db.query('INSERT INTO player_advances (player_id, advance_id, round, credit_choice) VALUES (?, ?, ?, ?)');
+    const ins = db.query('INSERT INTO player_advances (player_id, advance_id, round, credit_choice, free) VALUES (?, ?, ?, ?, ?)');
     for (const id of want) {
       const h = had.get(id);
-      ins.run(playerId, id, h?.round ?? round, h?.choice ? JSON.stringify(h.choice) : null);
+      ins.run(playerId, id, h?.round ?? round, h?.choice ? JSON.stringify(h.choice) : null, h?.free ? 1 : 0);
     }
     const t = advanceTotals(want);
     setAdvCards(playerId, t.adv_1vp, t.adv_3vp, t.adv_6vp);
     const f = advanceFlags(want);
     db.query('UPDATE players SET military=?, wonder=?, special=? WHERE id=?').run(f.military, f.wonder, f.special, playerId);
+  })();
+}
+
+/** Make `cardId` the card a player takes for free this round (Primal
+ *  Philosophy), in place of any other one, or give the free card back (null).
+ *  Validate with freeCardError first. */
+export function setFreeAdvance(playerId: number, cardId: string | null, round: number): void {
+  const db = getDb();
+  db.transaction(() => {
+    const keep = getPlayerAdvances(playerId).filter(h => !(h.free && h.round === round)).map(h => h.id);
+    setPlayerAdvances(playerId, cardId ? [...keep, cardId] : keep, round);
+    if (cardId) db.query('UPDATE player_advances SET free=1 WHERE player_id=? AND advance_id=?').run(playerId, cardId);
   })();
 }
 

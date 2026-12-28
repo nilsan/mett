@@ -11,6 +11,7 @@ import { escapeHtml } from './html.js';
 import type { Region } from '../types.js';
 import { BLOCK_LABEL, mixesCardSets } from './blocks.js';
 import { ADVANCE_BY_ID, advancesFor } from './advances.js';
+import { SILK_ROAD_NOTES } from './silk-road-text.js';
 import {
   affects, calamitiesFor, cardCalamities, minorCalamitiesInPlay, roleResult, rolesOf,
   type Calamity, type CalamityEffect,
@@ -86,10 +87,11 @@ export function renderCalamityReference(heldIds: Iterable<string>, playerCount: 
   open: ReadonlySet<string> = new Set(), region?: Region, regions: readonly Region[] = []): string {
   const held = new Set(heldIds);
   const own = calamitiesFor(region);
+  const mixed = mixesCardSets(regions);
   const item = (cal: Calamity) => {
     const mods = cardsFor(cal, region).map(({ id, e }) => `<li class="cal-${e.effect}${held.has(id) ? ' cal-held' : ''}">`
       + mark(e.effect)
-      + `<span><span class="cal-mod-card">${cardName(id)}:</span> ${escapeHtml(e.text)}</span>`
+      + `<span><span class="cal-mod-card">${cardName(id)}:</span> ${escapeHtml(e.text)}${mixed && id === 'spiritual-guidance' && cal.name === 'Regression' ? ` ${escapeHtml(SILK_ROAD_NOTES[id]!)}` : ''}</span>`
       + (held.has(id) ? '<span class="cal-check" aria-label="you hold this card">✓</span>' : '')
       + `</li>`).join('');
     return `<details class="cal-ref-item" data-calamity="${escapeHtml(cal.name)}"${open.has(cal.name) ? ' open' : ''}>`
@@ -103,7 +105,7 @@ export function renderCalamityReference(heldIds: Iterable<string>, playerCount: 
   const list = (title: string, cals: readonly Calamity[]) => `<h4>${title}</h4><div class="cal-ref-list">${cals.map(item).join('')}</div>`;
   const minors = minorCalamitiesInPlay(playerCount);
   const major = list('Major calamities', own.filter(c => c.kind !== 'minor'));
-  const traded = mixesCardSets(regions)
+  const traded = mixed
     ? list(`Traded from ${region === 'fareast' ? 'West or East' : `the ${BLOCK_LABEL.fareast}`}`, calamitiesFor(region === 'fareast' ? 'west' : 'fareast')
       .filter(c => c.kind === 'tradeable' || (c.kind === 'minor' && minors)).filter(c => !own.some(o => o.name === c.name)))
     : '';

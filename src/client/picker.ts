@@ -31,6 +31,13 @@ export function bindPicker(picker: HTMLElement, b: PickerBinding): void {
     const target = e.target as HTMLElement;
     const chooser = target.closest<HTMLElement>('.adv-choice');
     if (chooser) { await onChooserClick(chooser, target, b); return; }
+    const free = target.closest<HTMLButtonElement>('[data-free-card]');
+    if (free) {
+      free.disabled = true;
+      const res = await mettPost(`/api/players/${b.playerId()}/advances/free`, { card: free.dataset.freeCard || null });
+      if (!res.ok) free.disabled = false;
+      return;
+    }
     const change = target.closest<HTMLButtonElement>('[data-choice-change]');
     if (change) {
       const id = change.dataset.choiceChange!;
@@ -45,9 +52,11 @@ export function bindPicker(picker: HTMLElement, b: PickerBinding): void {
       await mettPost(`/api/players/${b.playerId()}/advances/${id}/choice`, { choice: {} });
       return;
     }
-    if (target.closest('.adv-basket-confirm')) {
+    const confirmBtn = target.closest<HTMLElement>('.adv-basket-confirm');
+    if (confirmBtn) {
       // Done buying: the purchase locks now, not when the GM ends the round.
-      if (!confirm('Confirm this round’s cards? After this only the GM can change them.')) return;
+      const left = 'freeLeft' in confirmBtn.dataset ? 'You have not taken your free card from Primal Philosophy.\n\n' : '';
+      if (!confirm(left + 'Confirm this round’s cards? After this only the GM can change them.')) return;
       await mettPost(`/api/players/${b.playerId()}/advances/confirm`, { confirm: true });
       return;
     }

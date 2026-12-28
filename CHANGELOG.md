@@ -2,6 +2,12 @@
 
 All notable changes to me[tt]. Versions follow [semantic versioning](DEV.md#versioning): **major** = upgrading needs manual work or breaks bookmarks/config; **minor** = new features, visible changes, database migrations; **patch** = fixes. Docker images are tagged with each version (`1.5.0`, `1.5`, `1`).
 
+## 2.1.0-beta.2 — 2026-12-28
+
+### Added
+- **Primal Philosophy's free card.** When its holder alone has the fewest Advances in their block, the Cards tab offers the 1 VP cards to take for free after calamities. The card costs nothing and its colour credits lower the round's other prices at once. When there is no free card, the tab says why, and Confirm warns if one is left untaken. One database migration.
+- **Cards that change when the Far East plays with West or East** say so after their own text: Cultural Ascendancy, Diplomacy, Engineering, Military, Monotheism, Politics, Military Strategy, Primal Philosophy and Spiritual Guidance.
+
 ## 2.1.0-beta.1 — 2026-12-28
 
 First test version of **The Far East** and **The Silk Road**. No database migration: a 2.0 game opens as before.
@@ -13,9 +19,6 @@ First test version of **The Far East** and **The Silk Road**. No database migrat
 - **The Far East calamities.** With several blocks at the table, the tab also lists the calamities that can be traded over from the other card set.
 - The status board fits up to 30 empires; from 23, empire and player name share a line.
 - With 21 or more players, two or three simultaneous first arrivals in the Late Iron Age from different blocks all get the bonus.
-
-### Not covered yet
-- Primal Philosophy's free card is not taken off the price; correct for it at the table.
 
 ## 2.0.1 — 2026-12-28
 
