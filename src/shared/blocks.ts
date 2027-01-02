@@ -13,6 +13,12 @@ export const BLOCKS: readonly Region[] = ['west', 'east', 'fareast'];
 
 export const BLOCK_LABEL: Readonly<Record<Region, string>> = { west: 'West', east: 'East', fareast: 'Far East' };
 
+/** From 12 players up the table splits into blocks, each with its own trade
+ *  cards; smaller games share one set, whichever block the empires come from. */
+export function hasSeparateBlocks(playerCount: number): boolean {
+  return playerCount >= 12;
+}
+
 /** Whether Far East players share the table with West or East players
  *  (The Silk Road, 12-30 players), so both card sets are in play. */
 export function mixesCardSets(regions: Iterable<Region>): boolean {

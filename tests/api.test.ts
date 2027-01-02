@@ -913,3 +913,60 @@ describe('hand-entered card counts and flags are gone (2.0: the cards decide)', 
     expect(res.status).toBe(404);
   });
 });
+
+// ─── Blocks and mode on the status page ──────────────────────────────────────
+
+describe('separate blocks start at 12 players', () => {
+  let app: Hono;
+  beforeEach(() => { setUpDbForGameTests(); app = makeApp(); });
+
+  async function start(count: number, expert = 0): Promise<void> {
+    const { civNumbers, regionOverrides } = SETUP_RECOMMENDATIONS[count]!;
+    const civs = getDb().query<{ id: number; number: number; def_region: string }, []>('SELECT id, number, def_region FROM civs').all();
+    const players = civNumbers.map(n => {
+      const civ = civs.find(c => c.number === n)!;
+      return { civ_id: civ.id, name: `P${n}`, region: regionOverrides[n] ?? civ.def_region };
+    });
+    expect((await jsonReq(app, 'POST', '/api/game/start', { expert, players }, ADMIN)).status).toBe(200);
+  }
+  const text = async (path: string): Promise<string> => (await app.request(path)).text();
+
+  // Scenarios rulebook p. 20: "In games with 10-11 players there are no separate blocks."
+  it.each([10, 11])('%i players: one trade table sorted across everyone, no block names', async count => {
+    await start(count);
+    const players = getDb().query<{ id: number; number: number }, []>(
+      'SELECT p.id, c.number FROM players p JOIN civs c ON c.id = p.civ_id ORDER BY c.number').all();
+    getDb().exec('UPDATE game SET census_revealed=1');
+    for (const [i, p] of players.entries()) {
+      const res = await jsonReq(app, 'POST', `/api/players/${p.id}/city-count`, { city_count: i % 3 + 1 });
+      expect(res.status).toBe(200);
+    }
+    const html = await text('/');
+    expect(html).not.toContain('trade-region');
+    expect(html).not.toContain('trade-two-regions');
+    const table = html.match(/<table class="mett-table trade-table[\s\S]*?<\/table>/)![0];
+    const shown = [...table.matchAll(/>P(\d+)</g)].map(m => Number(m[1]));
+    const expected = players.map((p, i) => ({ n: p.number, cities: i % 3 + 1 }))
+      .sort((a, b) => a.cities - b.cities || a.n - b.n).map(p => p.n);
+    expect(shown).toEqual(expected);
+    expect(await text('/saba')).not.toContain('civ-region-tag');
+  });
+
+  it('12 players: the blocks are named on the board and the player page', async () => {
+    await start(12);
+    const html = await text('/');
+    expect(html).toContain('<span>West</span>');
+    expect(html).toContain('<span>East</span>');
+    expect(await text('/saba')).toContain('East block');
+  });
+
+  it('a live refresh of the status page carries the mode badge along', async () => {
+    const badge = async (): Promise<string> => (await (await app.request('/', { headers: { 'HX-Request': 'true' } })).text())
+      .match(/<span id="mode-badge"[^>]*hx-swap-oob="true"[^>]*>([^<]*)</)?.[1] ?? 'missing';
+    expect(await badge()).toBe('');
+    await start(10, 0);
+    expect(await badge()).toBe('Basic');
+    await start(10, 1);
+    expect(await badge()).toBe('Expert');
+  });
+});

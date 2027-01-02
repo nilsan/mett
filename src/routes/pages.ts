@@ -8,7 +8,7 @@ import { parse as parseCookies } from 'hono/utils/cookie';
 import { layout } from '../views/layout.js';
 import { renderAdmin } from '../views/admin.js';
 import { renderCiv, renderCivFragment } from '../views/civ.js';
-import { renderMain } from '../views/main.js';
+import { renderMain, renderModeBadge } from '../views/main.js';
 import { getFullState, getAllCivs, getPlayerCensus, getCensusForRound, setAdminPassword, verifyAdminPassword, isUsingDefaultPassword, createAdminSession, isValidAdminSession, clearAdminSessions, ADMIN_SESSION_TTL_MS } from '../db.js';
 import { CIVS } from '../civs.js';
 import { listBackups, backupBeforeAdvanceTo } from '../services/backup.js';
@@ -87,10 +87,8 @@ pages.use('*', async (c, next) => {
 pages.get('/', (c) => {
   const state = getFullState();
   const isFragment = !!c.req.header('HX-Request');
-  if (isFragment) return c.html(renderMain(state));
-  const { game } = state;
-  const modeBadge = game.active ? `<span class="mode-badge">${game.expert ? 'Expert' : 'Basic'}</span>` : '';
-  const html = layout('Mega Empires Turn Tracker', renderMain(state) + `\n<script src="/js/main.js?v=${pkg.version}"></script>`, 'main', modeBadge);
+  if (isFragment) return c.html(renderMain(state) + renderModeBadge(state.game, true));
+  const html = layout('Mega Empires Turn Tracker', renderMain(state) + `\n<script src="/js/main.js?v=${pkg.version}"></script>`, 'main', renderModeBadge(state.game));
   return c.html(html);
 });
 

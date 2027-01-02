@@ -42,7 +42,7 @@ test('one tap picks Paper Money’s colour, and the page does not scroll sideway
   const tang = await buyingPhase(request, ['paper-money']);
   await page.setViewportSize({ width: 412, height: 915 });
   await page.goto('/tang#cards');
-  await expect(page.locator('body')).toContainText('Far East block');
+  await expect(page.locator('.civ-hero')).toContainText('Tang');
   await chooser(page, 'paper-money').locator('[data-choice-colour="arts"]').click();
   await expect(chooser(page, 'paper-money')).toHaveCount(0);
   const { advances } = await (await request.get('/api/state')).json();

@@ -2,6 +2,13 @@
 
 All notable changes to me[tt]. Versions follow [semantic versioning](DEV.md#versioning): **major** = upgrading needs manual work or breaks bookmarks/config; **minor** = new features, visible changes, database migrations; **patch** = fixes. Docker images are tagged with each version (`1.5.0`, `1.5`, `1`).
 
+## 2.1.0-beta.5 — 2027-01-02
+
+### Fixed
+- **No West and East blocks below 12 players.** With 10 or 11 players the board's trade cards are one list, sorted across everyone, and player pages no longer name a block.
+- The Basic/Expert badge on the status board follows the game. It kept the old mode when a new game was started while the board stayed open.
+- The status board no longer misses a change that arrives while it is still showing the previous one.
+
 ## 2.1.0-beta.4 — 2026-12-29
 
 ### Changed

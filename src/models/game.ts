@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import { getDb, _onReset } from '../services/db.js';
+import { hasSeparateBlocks } from '../shared/blocks.js';
 import { autoAdvanceAst, LIA_THRESHOLD } from './ast.js';
 import type { GameRow, RoundSummary, RoundSummaryPlayer } from '../types.js';
 
@@ -63,11 +64,6 @@ export function checkAndSetFinalRound(): void {
   }
 }
 
-/** From 12 players up, one empire in each block can hold the bonus. */
-export function lateIronAgeBonusPerBlock(playerCount: number): boolean {
-  return playerCount >= 12;
-}
-
 /** Give the 5 VP to a lone first arrival, or in a game with several blocks to
  *  every arrival when no two come from the same block (rulebooks: exactly two
  *  with 12-20 players, two or three with 21-30). */
@@ -82,7 +78,7 @@ export function checkAndSetLateIronAgeBonus(): void {
   ).all();
   const playerCount = db.query<{ count: number }, []>('SELECT COUNT(*) AS count FROM players').get()!.count;
   const oneInEachBlock = atLIA.length > 1 && new Set(atLIA.map(p => p.region)).size === atLIA.length
-    && lateIronAgeBonusPerBlock(playerCount);
+    && hasSeparateBlocks(playerCount);
   if (atLIA.length === 1 || oneInEachBlock) {
     for (const { id } of atLIA) db.query('UPDATE players SET late_iron_age_bonus=1 WHERE id=?').run(id);
   }

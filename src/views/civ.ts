@@ -4,7 +4,7 @@
 
 import type { FullState, PlayerRow, CensusRow } from '../db.js';
 import { civLabel, getCivAstProfile } from '../civs.js';
-import { BLOCK_LABEL, mixesCardSets } from '../shared/blocks.js';
+import { BLOCK_LABEL, hasSeparateBlocks, mixesCardSets } from '../shared/blocks.js';
 import { escapeHtml } from '../shared/html.js';
 import { SUPPORT_LINE } from './layout.js';
 import { cardsInEffect, cheapCardCount, freeCardOffer, startingCredits } from '../shared/advances.js';
@@ -157,7 +157,8 @@ export function renderCivFragment(
     ? getAdvanceRequirement(player, expert)
     : null;
 
-  const regionLabel = `${BLOCK_LABEL[player.region]} block`;
+  const regionTag = hasSeparateBlocks(state.players.length)
+    ? `<span class="civ-region-tag">${BLOCK_LABEL[player.region]} block</span>` : '';
 
   // Leaderboard position — same algorithm as status page. City VP and the
   // advance-card tiebreakers are excluded during active play (final=false).
@@ -201,7 +202,7 @@ export function renderCivFragment(
 <div class="civ-page" style="--civ:${player.civ_color};--civ-fg:${player.civ_text_color}">
   <div class="civ-hero">
     <div class="civ-hero-content">
-      <span class="civ-region-tag">${regionLabel}</span>
+      ${regionTag}
       <h2><span class="civ-num">${civLabel(player.civ_number)}</span>${player.civ_name} <span class="civ-player-name">${escapeHtml(player.name)}</span></h2>
     </div>
   </div>

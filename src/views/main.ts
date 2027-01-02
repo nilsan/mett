@@ -9,7 +9,7 @@ import { empireCell } from './empire.js';
 import { renderPhaseSteps, roundPhase } from './phases.js';
 import { renderPirateLine } from '../shared/events.js';
 import { cardsInEffect, hasSpecialAbility } from '../shared/advances.js';
-import { BLOCKS, BLOCK_LABEL } from '../shared/blocks.js';
+import { BLOCKS, BLOCK_LABEL, hasSeparateBlocks } from '../shared/blocks.js';
 
 export { empireCell };
 
@@ -26,6 +26,13 @@ function cardChips(cityCount: number, extra = false): string {
   const chips = Array.from({ length: cityCount }, (_, i) => `<span class="trade-chip">${i + 1}</span>`);
   if (bonusChip) chips.push(`<span class="trade-chip trade-chip-wonder">X</span>`);
   return `<div class="trade-chips">${chips.join('')}</div>`;
+}
+
+/** The Basic/Expert badge. It sits in the page header, outside the part HTMX
+ *  swaps, so every live refresh sends it again out of band. */
+export function renderModeBadge(game: FullState['game'], refresh = false): string {
+  const label = !game.active ? '' : game.expert ? 'Expert' : 'Basic';
+  return `<span id="mode-badge"${label ? ' class="mode-badge"' : ''}${refresh ? ' hx-swap-oob="true"' : ''}>${label}</span>`;
 }
 
 export function renderMain(state: FullState): string {
@@ -85,8 +92,10 @@ export function renderMain(state: FullState): string {
   // status tables. With several blocks present, each gets a vertical side
   // label (rowspan) instead of a heading row, and every block after the first
   // starts with a divider drawn in the row gap — neither adds height.
-  const tradeBlocks = BLOCKS.map(region => ({ region, list: tradeSorted.filter(p => p.region === region) }))
-    .filter(b => b.list.length > 0);
+  const tradeBlocks = hasSeparateBlocks(pwc.length)
+    ? BLOCKS.map(region => ({ label: BLOCK_LABEL[region], list: tradeSorted.filter(p => p.region === region) }))
+        .filter(b => b.list.length > 0)
+    : [{ label: '', list: tradeSorted }];
   const manyBlocks = tradeBlocks.length > 1;
 
   function tradeRegionRows(list: PlayerWithCensus[], label: string, first: boolean): string {
@@ -235,8 +244,10 @@ export function renderMain(state: FullState): string {
 
   const statusLabel = game.active ? `Round ${game.current_round}` : players.length > 0 ? 'Game over' : 'No active game';
 
+  // A refresh swaps only what is inside #main-content. Replacing the element
+  // itself would drop any change that arrives while the swap is under way.
   return /* html */`
-<div id="main-content" hx-get="/" hx-trigger="mett:state from:window" hx-swap="outerHTML">
+<div id="main-content" hx-get="/" hx-trigger="mett:state from:window" hx-select="#main-content > *" hx-swap="innerHTML">
 <div class="mett-header status-header">
   <div class="phase-strip">
     <span class="phase-info">${statusLabel}</span>
@@ -267,7 +278,7 @@ export function renderMain(state: FullState): string {
     ${pwc.length > 0 ? `<table class="mett-table trade-table${manyBlocks ? ' trade-two-regions' : ''}">
       <colgroup>${manyBlocks ? '<col class="trade-region-col">' : ''}<col class="trade-empire-col"><col class="trade-chip-col"></colgroup>
       <thead><tr>${manyBlocks ? '<th class="trade-region"></th>' : ''}<th>Empire</th><th class="trade-card-col">Cards</th></tr></thead>
-      <tbody>${tradeBlocks.map((b, i) => tradeRegionRows(b.list, BLOCK_LABEL[b.region], i === 0)).join('')}</tbody>
+      <tbody>${tradeBlocks.map((b, i) => tradeRegionRows(b.list, b.label, i === 0)).join('')}</tbody>
     </table>` : ''}
     ${allCitiesSubmitted ? '' : `<p class="table-hint">${pwc.filter(p => p.city_count != null).length} / ${players.length} submitted</p>`}
   </section>
